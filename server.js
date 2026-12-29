@@ -2,11 +2,16 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const {admin,jogadores,temas}=require('./jogadores.js'),perguntas=require('./perguntas.js'),criarJogo=require('./motor.js');
 const RAIZ=path.join(__dirname,'public');
 const TIPO={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.woff2':'font/woff2'};
+/* se o envio ao GitHub perder as pastas, os arquivos ficam soltos ao lado deste: procura ali pelo nome, menos os que guardam códigos e respostas */
+const SECRETO=new Set(['server.js','motor.js','arbitro.js','perguntas.js','jogadores.js']);
+const acha=(f,cb)=>fs.readFile(f,(e,d)=>{const n=path.basename(f);
+  if(!e||SECRETO.has(n.toLowerCase())||!TIPO[path.extname(n)])return cb(e,d);
+  fs.readFile(path.join(__dirname,n),cb)});
 const srv=http.createServer((req,res)=>{
   let p;try{p=decodeURIComponent(req.url.split('?')[0])}catch{res.writeHead(400).end();return}
   const f=path.normalize(path.join(RAIZ,p==='/'?'index.html':p));
   if(!f.startsWith(RAIZ+path.sep)){res.writeHead(403).end();return}
-  fs.readFile(f,(e,d)=>{if(e){res.writeHead(404).end('Não encontrado');return}
+  acha(f,(e,d)=>{if(e){res.writeHead(404).end('Não encontrado');return}
     /* marca feita do conteúdo: depois de uma atualização, o navegador baixa de novo só o que mudou */
     const x=path.extname(f),m='"'+crypto.createHash('sha1').update(d).digest('hex').slice(0,16)+'"',cab={'Cache-Control':/webp|mp3|woff2/.test(x)?'public,max-age=3600':'no-cache',ETag:m};
     if((req.headers['if-none-match']||'').includes(m)){res.writeHead(304,cab).end();return}

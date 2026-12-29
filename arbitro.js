@@ -1,6 +1,6 @@
 /* Corrida da moeda no servidor: junta as posições, confere os chutes e decide quem pegou a moeda primeiro.
    Cada jogador move o próprio boneco no aparelho dele; por isso o controle não tem atraso, mesmo com internet ruim. */
-(function(f){typeof module==='object'?module.exports=f(require('./public/pista.js')):window.criaArbitro=f(window.PISTA)})(function(S){
+(function(f){typeof module==='object'?module.exports=f(require(require('fs').existsSync(__dirname+'/public/pista.js')?'./public/pista.js':'./pista.js')):window.criaArbitro=f(window.PISTA)})(function(S){
 const{L,LARG,ALT,O,DURA,MOEDA,CHUTAVEL,F,Y}=S, num=v=>typeof v==='number'&&Number.isFinite(v);
 /* ids = quem corre, na ordem da linha de largada; aquece = segundos para testar os comandos; largada = contagem 3, 2, 1; envia(m) = manda para todo mundo; venceu(id) */
 return function criaArbitro({ids,aquece=12,largada=3.6,envia,venceu}){
