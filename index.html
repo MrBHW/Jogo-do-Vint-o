@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Jogo do Vintão</title>
+<meta name="claude:search" content="Jogo de perguntas e respostas para amigos, com tema de Natal e ano novo. Entrada por código, um menino de gorro que explica as regras, roleta de temas, perguntas de 4 opções com cronômetro e um cenário animado para cada tema, placar animado e painel do apresentador. No computador o jogo fica em uma janela central com moldura e botão de tela cheia.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#04124a">
+<script>if(self===top&&(innerWidth<900||innerHeight<560))location.replace('jogo.html')</script>
+<style>
+@font-face{font-family:Archivo;src:url(fonts/archivo-italic.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-style:italic}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{--fundo:#0a1f6e;--faixa:#0d2783;margin:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--fundo);transition:background-color .7s;color:#fff;font:italic 700 17px/1 Archivo,"Arial Narrow",sans-serif}
+/* duas faixas inclinadas, bem discretas */
+body::before,body::after{content:"";position:fixed;left:-10%;right:-10%;height:17vh;background:var(--faixa);transform:rotate(-7deg);transition:background-color .7s;z-index:-1}
+body::before{top:16vh}body::after{bottom:9vh;height:26vh}
+.janela{--w:min(1180px,calc(100vw - 88px),calc((100dvh - 126px)*1.64));width:var(--w)}
+header{display:flex;align-items:center;justify-content:space-between;height:46px;margin-bottom:12px}
+h1{margin:0;font-size:27px;font-weight:900;font-stretch:84%;letter-spacing:-.025em}
+button{position:relative;isolation:isolate;border:0;background:none;color:inherit;font:inherit;min-height:44px;padding:0 24px;cursor:pointer}
+button::before{content:"";position:absolute;inset:3px 0;z-index:-1;background:#030b30;transform:skewX(-12deg);transition:background .15s}
+button:hover::before{background:#0b45e0}
+button:focus-visible{outline:3px solid #ffcf4d;outline-offset:2px}
+.moldura{position:relative;aspect-ratio:1.64;border:7px solid #030b30;border-radius:14px;box-shadow:0 0 0 5px #ffcf4d,0 22px 0 -4px rgba(0,0,0,.22);background:#04124a}
+iframe{position:absolute;left:0;top:0;display:block;width:100%;height:100%;border:0;border-radius:7px;transform-origin:0 0}
+svg{position:absolute;left:0;top:-13px;width:100%;height:44px;overflow:visible;pointer-events:none}
+svg g{animation:pisca 1.8s steps(1) infinite}svg g:nth-of-type(even){animation-delay:-.9s}
+@keyframes pisca{50%{opacity:.45}}
+@media(max-height:760px){.janela{--w:min(1180px,calc(100vw - 60px),calc((100dvh - 78px)*1.64))}header{height:38px;margin-bottom:11px}h1{font-size:22px}button{min-height:38px;font-size:15px}}
+/* tela cheia e telas pequenas: só o jogo */
+:fullscreen .janela,.cheia .janela{width:100vw}
+:fullscreen header,:fullscreen svg,.cheia header,.cheia svg{display:none}
+:fullscreen .moldura,.cheia .moldura{width:100vw;height:100dvh;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+@media(max-width:899px),(max-height:559px){.janela{width:100vw}header,svg{display:none}.moldura{width:100vw;height:100dvh;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}iframe{border-radius:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="janela">
+  <header><h1>Jogo do Vintão</h1><button type="button" id="cheia">Tela cheia</button></header>
+  <div class="moldura"><iframe id="jogo" src="jogo.html" title="Jogo do Vintão" allow="autoplay; fullscreen"></iframe><svg id="luzes" aria-hidden="true"></svg></div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i), f=$('jogo'), CORES=['#ffcf4d','#ff3b5c','#2fd37a','#43d9ff'];
+/* a moldura acompanha o cenário do jogo */
+addEventListener('message',e=>{const c=e.source===f.contentWindow&&e.data&&e.data.moldura;if(!Array.isArray(c)||!c.every(x=>/^#[0-9a-f]{6}$/i.test(x)))return;document.body.style.setProperty('--fundo',c[0]);document.body.style.setProperty('--faixa',c[1])});
+const foca=()=>{try{f.contentWindow.focus();const c=f.contentDocument.getElementById('codigo');if(c&&c.offsetParent!==null&&innerWidth>=900)c.focus({preventScroll:true})}catch(e){f.focus()}};
+f.addEventListener('load',foca);if(f.contentDocument?.readyState==='complete')foca();
+/* clicou fora do quadro, ou apertou uma tecla com o foco na moldura: o teclado volta para o jogo (na corrida isso faz diferença) */
+addEventListener('pointerdown',e=>{if(!e.target.closest('button'))setTimeout(foca)});
+addEventListener('keydown',e=>{if(e.code==='Tab'||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('button'))return;foca();try{const J=f.contentWindow;if(!J.dispatchEvent(new J.KeyboardEvent('keydown',{code:e.code,key:e.key,bubbles:true,cancelable:true})))e.preventDefault()}catch(x){}});
+$('cheia').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen()}catch(e){document.body.classList.add('cheia');mede()}foca()});
+/* pisca-pisca pendurado no alto da moldura */
+const luzes=()=>{const w=$('luzes').clientWidth;if(!w)return;const n=Math.round(w/62),p=w/n;let d='M0 0',b='';
+  for(let i=0;i<n;i++){d+=`Q${p*(i+.5)} 26 ${p*(i+1)} 0`;b+=`<g transform="translate(${p*(i+.5)} 13) rotate(${i*37%22-11})"><rect x="-3" y="-2" width="6" height="6" fill="#030b30"/><path d="M-5 4H5L3 15 0 19-3 15Z" fill="${CORES[i%4]}"/></g>`}
+  $('luzes').innerHTML=`<path d="${d}" fill="none" stroke="#030b30" stroke-width="2.500"/>${b}`};
+/* em janelas menores o jogo encolhe por igual, sem reorganizar nada */
+const BASE=1166, m=document.querySelector('.moldura');
+const mede=()=>{const solto=document.fullscreenElement||document.body.classList.contains('cheia')||innerWidth<900||innerHeight<560, w=m.clientWidth, k=w/BASE;
+  if(solto||k>=1)f.style.cssText='';else f.style.cssText=`width:${BASE}px;height:${m.clientHeight/k}px;transform:scale(${k})`};
+for(const e of['resize','fullscreenchange'])addEventListener(e,()=>{mede();luzes()});mede();luzes();
+}
+</script>
+</body>
+</html>

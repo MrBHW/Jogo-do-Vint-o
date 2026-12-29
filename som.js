@@ -1,0 +1,86 @@
+/* Todo o som do jogo, em dois canais separados:
+   MÚSICA  - tema de entrada, tensão da roleta, Rodada Maluca e música da pergunta. O botão liga e desliga.
+   EFEITOS - cliques e queda da roleta, contagem, largada, tique-taque final, acerto, erro,
+             chute, som do primeiro lugar e pancadas da Rodada Maluca. Ficam sempre ligados. */
+{
+const DUR=83.478254, BORDA=.5, CORTE=[1500,2300,3600,5800,9500,19000], VOL=.55;
+const NOMES=['entrada','roleta-tensao','roleta-queda','contagem','largada','tique','pergunta-musica','certo','erro',
+  'maluca-efeitos','maluca-musica','duplas-efeitos','duplas-musica','tomate','suspense','corrida-abre','corrida-abre-musica','corrida-aquece','corrida-largada','corrida-musica','corrida-sons','corrida-chegada','impostor-abre','impostor-abre-musica','impostor-musica','impostor-sons','veredito-tensao','veredito-fila','veredito-holofote','final-abre','final-abre-musica','final-musica','final-arrisca','final-tensao','final-dobra','final-zera','veredito-detetives','veredito-impostores',...['rode','bruno','hora','anthony','gabriel','sifao','gigante','andre'].map(x=>'lider-'+x)];
+const $=i=>document.getElementById(i);
+let ctx,canalMusica,canalEfeitos,filtro,fundo,querMusica=true,letras=0,comFundo=true,evento=null,clique,golpe,dormiu=false;
+const buf={}, arq={};let ritmo=1;
+/* efeitos curtos da corrida: cada um mora em um pedaço de 1 segundo do mesmo arquivo */
+const PISTA_SONS=['pulo','chute','pancada','mola','gelo','presente','enfeite','caco','neve','tomba','pouso','racha','soco','prensa','sinos','cuco','vento','balanca'];
+/* e os da votação dos impostores, do mesmo jeito */
+const CASO_SONS=['vira','guarda','carta','gongo','voto','muda','firma','suspeita','empate','tique','para'];
+try{querMusica=localStorage.getItem('musica')!=='nao'}catch(e){}
+/* no-cache: usa a cópia guardada só se o servidor confirmar que o som não mudou */
+for(const n of NOMES){arq[n]=fetch(`som/${n}.mp3`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()});arq[n].catch(()=>{})}
+const desliza=(p,v,s)=>{p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,s)};
+function mostra(){const on=!!ctx&&querMusica;document.body.classList.toggle('tocando',on);$('somtxt').textContent=on?'Desligar música':'Ligar música';$('som').setAttribute('aria-pressed',on)}
+
+/* sons curtos feitos na hora: clique de madeira da roleta e pancada do chute */
+function sintetiza(seg,f){const n=Math.round(ctx.sampleRate*seg),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=f(i/ctx.sampleRate);return b}
+function acorda(){
+  if(ctx)return true;
+  try{ctx=new(window.AudioContext||webkitAudioContext)()}catch(e){$('somtxt').textContent='Som indisponível';return false}
+  const ruido=()=>Math.random()*2-1, seno=Math.sin, cai=Math.exp, V=6.2832;
+  canalMusica=ctx.createGain();canalMusica.gain.value=0;canalMusica.connect(ctx.destination);
+  canalEfeitos=ctx.createGain();canalEfeitos.gain.value=VOL;canalEfeitos.connect(ctx.destination);
+  filtro=ctx.createBiquadFilter();filtro.type='lowpass';filtro.Q.value=.8;filtro.frequency.value=CORTE[letras];
+  fundo=ctx.createGain();fundo.gain.value=comFundo?1:0;filtro.connect(fundo).connect(canalMusica);
+  clique=sintetiza(.05,t=>(seno(V*1750*t)*.6+seno(V*2610*t)*.35+ruido()*.5*cai(-t*400))*cai(-t*110));
+  golpe=sintetiza(.35,t=>Math.tanh(2.2*(seno(V*(52*t+3.4*(1-cai(-30*t))))*cai(-t*12)+ruido()*.8*cai(-t*55)))*.95);
+  for(const n of NOMES)arq[n].then(a=>ctx.decodeAudioData(a)).then(b=>{buf[n]=b;
+    if(n==='entrada'){const f=ctx.createBufferSource();f.buffer=b;f.loop=true;f.loopStart=BORDA;f.loopEnd=BORDA+DUR;f.connect(filtro);f.start(0,BORDA)}
+    evento?.camadas.forEach(c=>c.nome===n&&entra(c))}).catch(()=>{});
+  /* celular que bloqueou a tela: na volta, o som reencontra o relógio do jogo */
+  ctx.onstatechange=()=>{if(ctx.state!=='running'){dormiu=true;return}
+    if(dormiu){dormiu=false;if(evento){const e=evento;solta(.01);evento={...e,camadas:e.camadas.map(c=>({...c,no:null}))}}}comeca()};
+  ctx.resume();return true;
+}
+/* uma camada: em = segundo em que entra; ate = segundo em que é cortada; laco = [início, fim] do trecho que se repete para sempre; musica = vai para o canal que o botão desliga.
+   Cada som só é marcado quando falta pouco: em aparelho lento o relógio do áudio atrasa, e um tique marcado 50 s antes sairia tarde */
+const PERTO=3;
+function entra(c){
+  const b=c.som==='clique'?clique:c.som==='golpe'?golpe:buf[c.nome];if(!b||c.no||ctx.state!=='running')return;
+  const ja=(performance.now()-evento.t0)/1000-c.em;const dura=c.ate?c.ate-c.em-Math.max(0,ja):undefined;if(ja<-PERTO||!c.laco&&ja>=b.duration||c.som&&ja>.03||dura<=.02)return;
+  const g=ctx.createGain(),f=ctx.createBufferSource();g.gain.value=c.vol??1;g.connect(c.musica?canalMusica:canalEfeitos);
+  f.buffer=b;f.connect(g);const q=ctx.currentTime+Math.max(0,-ja);
+  if(c.laco){const[a,z]=c.laco;f.loop=true;f.loopStart=a;f.loopEnd=z;f.playbackRate.value=ritmo;f.start(q,a+Math.max(0,ja)%(z-a));c.no={f,g,r:1};return}
+  f.start(q,Math.max(0,ja),dura);if(dura){g.gain.setValueAtTime(c.vol??1,q+dura-.015);g.gain.linearRampToValueAtTime(0,q+dura)}c.no={f,g};
+}
+const comeca=()=>{if(ctx&&evento)evento.camadas.forEach(entra)};
+setInterval(comeca,500);
+function solta(s){if(!evento)return;const nos=evento.camadas.map(c=>c.no).filter(Boolean);evento=null;if(!nos.length)return;
+  nos.forEach(n=>desliza(n.g.gain,0,s));setTimeout(()=>nos.forEach(n=>{try{n.f.stop()}catch(e){}n.g.disconnect()}),s*6000)}
+
+function musica(v){
+  querMusica=v;try{localStorage.setItem('musica',v?'sim':'nao')}catch(e){}
+  if(!acorda())return;
+  ctx.resume();desliza(canalMusica.gain,v?VOL:0,v?.12:.06);mostra();
+}
+$('som').addEventListener('click',()=>musica(!(ctx&&querMusica)));
+/* navegadores só liberam som depois de um toque ou tecla; os efeitos acordam mesmo com a música desligada */
+const toque=e=>{if(e.target.closest?.('#som'))return;if(!ctx)musica(querMusica);else if(ctx.state!=='running')ctx.resume()};
+addEventListener('click',toque);addEventListener('keydown',toque);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running')ctx.resume()});
+function curto(arquivo,i,vol,taxa){const b=buf[arquivo];if(!b||i<0||vol<.02||!ctx||ctx.state!=='running')return;const g=ctx.createGain(),f=ctx.createBufferSource();g.gain.value=vol;f.buffer=b;f.playbackRate.value=taxa;f.connect(g).connect(canalEfeitos);f.start(0,i+.004,.98)}
+window.som={
+  abafa(n){letras=n;if(ctx)filtro.frequency.setTargetAtTime(CORTE[n],ctx.currentTime,.18)},
+  fundo(v){if(v===comFundo)return;comFundo=v;if(ctx)desliza(fundo.gain,v?1:0,v?.7:.09)},
+  /* "ja" = segundos que o som já deveria ter tocado: mantém todos juntos, mesmo quem reconecta */
+  toca(camadas,ja=0){solta(.05);evento={t0:performance.now()-ja*1000,camadas};comeca()},
+  cala(s=.05){solta(s)},
+  /* toca já um som inteiro, por cima do que estiver tocando */
+  ja(n,vol=1){const b=buf[n];if(!b||!ctx||ctx.state!=='running')return;const g=ctx.createGain(),f=ctx.createBufferSource();g.gain.value=vol;f.buffer=b;f.connect(g).connect(canalEfeitos);f.start()},
+  /* toca já um efeito curto: da corrida ou da votação dos impostores */
+  pista(n,vol=1,taxa=1){curto('corrida-sons',PISTA_SONS.indexOf(n),vol,taxa*(.96+Math.random()*.08))},
+  caso(n,vol=1,taxa=1){curto('impostor-sons',CASO_SONS.indexOf(n),vol,taxa)},
+  /* a música da corrida acelera quando alguém está quase na moeda */
+  ritmo(v){if(v===ritmo)return;ritmo=v;if(ctx&&evento)evento.camadas.forEach(c=>c.no?.r&&c.no.f.playbackRate.setTargetAtTime(v,ctx.currentTime,.25))},
+  estado(){return{musica:!!ctx&&querMusica,volMusica:canalMusica&&+canalMusica.gain.value.toFixed(3),volEfeitos:canalEfeitos&&+canalEfeitos.gain.value.toFixed(3),fundo:comFundo,
+    camadas:evento?[...new Set(evento.camadas.filter(c=>c.no).map(c=>(c.musica?'M:':'E:')+(c.nome||c.som)))]:[],ctx:ctx&&ctx.state,prontos:Object.keys(buf).length}}
+};
+mostra();
+}
