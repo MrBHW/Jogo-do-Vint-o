@@ -5,17 +5,26 @@
 {
 const DUR=83.478254, BORDA=.5, CORTE=[1500,2300,3600,5800,9500,19000], VOL=.55;
 const NOMES=['entrada','roleta-tensao','roleta-queda','contagem','largada','tique','pergunta-musica','certo','erro',
-  'maluca-efeitos','maluca-musica','duplas-efeitos','duplas-musica','tomate','suspense','corrida-abre','corrida-abre-musica','corrida-aquece','corrida-largada','corrida-musica','corrida-sons','corrida-chegada','impostor-abre','impostor-abre-musica','impostor-musica','impostor-sons','veredito-tensao','veredito-fila','veredito-holofote','final-abre','final-abre-musica','final-musica','final-arrisca','final-tensao','final-dobra','final-zera','veredito-detetives','veredito-impostores',...['rode','bruno','hora','anthony','gabriel','sifao','gigante','andre'].map(x=>'lider-'+x)];
+  'maluca-efeitos','maluca-musica','duplas-efeitos','duplas-musica','tomate','suspense','corrida-abre','corrida-abre-musica','corrida-aquece','corrida-largada','corrida-musica','corrida-sons','corrida-chegada','impostor-abre','impostor-abre-musica','impostor-musica','impostor-sons','veredito-tensao','veredito-fila','veredito-holofote','final-abre','final-abre-musica','final-espera','final-musica','final-arrisca','final-tensao','final-dobra','final-zera','veredito-detetives','veredito-impostores',...['rode','bruno','hora','anthony','gabriel','sifao','gigante','andre'].map(x=>'lider-'+x)];
 const $=i=>document.getElementById(i);
 let ctx,canalMusica,canalEfeitos,filtro,fundo,querMusica=true,letras=0,comFundo=true,evento=null,clique,golpe,dormiu=false;
-const buf={}, arq={};let ritmo=1;
+const buf={}, arq={}, abrindo={};let ritmo=1, mede=null, faixa=null;
 /* efeitos curtos da corrida: cada um mora em um pedaço de 1 segundo do mesmo arquivo */
 const PISTA_SONS=['pulo','chute','pancada','mola','gelo','presente','enfeite','caco','neve','tomba','pouso','racha','soco','prensa','sinos','cuco','vento','balanca'];
 /* e os da votação dos impostores, do mesmo jeito */
 const CASO_SONS=['vira','guarda','carta','gongo','voto','muda','firma','suspeita','empate','tique','para'];
 try{querMusica=localStorage.getItem('musica')!=='nao'}catch(e){}
 /* no-cache: usa a cópia guardada só se o servidor confirmar que o som não mudou */
-for(const n of NOMES){arq[n]=fetch(`som/${n}.mp3`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()});arq[n].catch(()=>{})}
+const baixa=n=>{if(!arq[n]){arq[n]=fetch(`som/${n}.mp3`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()});arq[n].catch(()=>{delete arq[n]})}return arq[n]};
+/* abre um som para tocar. O arquivo baixado é usado uma vez só: se o som for fechado para liberar memória, da próxima vez vem da cópia que o navegador guarda */
+function abreSom(n){
+  if(buf[n]||abrindo[n]||!ctx)return;abrindo[n]=true;
+  baixa(n).then(a=>{delete arq[n];return ctx.decodeAudioData(a)}).then(b=>{buf[n]=b;delete abrindo[n];
+    if(n==='entrada'&&!temFundo){temFundo=true;const f=ctx.createBufferSource();f.buffer=b;f.loop=true;f.loopStart=BORDA;f.loopEnd=BORDA+DUR;f.connect(filtro);f.start(0,BORDA)}
+    evento?.camadas.forEach(c=>c.nome===n&&entra(c))}).catch(()=>setTimeout(()=>{delete abrindo[n]},1500));
+}
+let temFundo=false;
+for(const n of NOMES)baixa(n);
 const desliza=(p,v,s)=>{p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,s)};
 function mostra(){const on=!!ctx&&querMusica;document.body.classList.toggle('tocando',on);$('somtxt').textContent=on?'Desligar música':'Ligar música';$('som').setAttribute('aria-pressed',on)}
 
@@ -27,13 +36,13 @@ function acorda(){
   const ruido=()=>Math.random()*2-1, seno=Math.sin, cai=Math.exp, V=6.2832;
   canalMusica=ctx.createGain();canalMusica.gain.value=0;canalMusica.connect(ctx.destination);
   canalEfeitos=ctx.createGain();canalEfeitos.gain.value=VOL;canalEfeitos.connect(ctx.destination);
+  /* medidor da batida, para os desenhos dançarem com a música do campeão */
+  mede=ctx.createAnalyser();mede.fftSize=1024;mede.smoothingTimeConstant=.55;faixa=new Uint8Array(mede.frequencyBinCount);canalEfeitos.connect(mede);
   filtro=ctx.createBiquadFilter();filtro.type='lowpass';filtro.Q.value=.8;filtro.frequency.value=CORTE[letras];
   fundo=ctx.createGain();fundo.gain.value=comFundo?1:0;filtro.connect(fundo).connect(canalMusica);
   clique=sintetiza(.05,t=>(seno(V*1750*t)*.6+seno(V*2610*t)*.35+ruido()*.5*cai(-t*400))*cai(-t*110));
   golpe=sintetiza(.35,t=>Math.tanh(2.2*(seno(V*(52*t+3.4*(1-cai(-30*t))))*cai(-t*12)+ruido()*.8*cai(-t*55)))*.95);
-  for(const n of NOMES)arq[n].then(a=>ctx.decodeAudioData(a)).then(b=>{buf[n]=b;
-    if(n==='entrada'){const f=ctx.createBufferSource();f.buffer=b;f.loop=true;f.loopStart=BORDA;f.loopEnd=BORDA+DUR;f.connect(filtro);f.start(0,BORDA)}
-    evento?.camadas.forEach(c=>c.nome===n&&entra(c))}).catch(()=>{});
+  for(const n of NOMES)if(!fechados.has(n))abreSom(n);
   /* celular que bloqueou a tela: na volta, o som reencontra o relógio do jogo */
   ctx.onstatechange=()=>{if(ctx.state!=='running'){dormiu=true;return}
     if(dormiu){dormiu=false;if(evento){const e=evento;solta(.01);evento={...e,camadas:e.camadas.map(c=>({...c,no:null}))}}}comeca()};
@@ -50,7 +59,7 @@ function entra(c){
   if(c.laco){const[a,z]=c.laco;f.loop=true;f.loopStart=a;f.loopEnd=z;f.playbackRate.value=ritmo;f.start(q,a+Math.max(0,ja)%(z-a));c.no={f,g,r:1};return}
   f.start(q,Math.max(0,ja),dura);if(dura){g.gain.setValueAtTime(c.vol??1,q+dura-.015);g.gain.linearRampToValueAtTime(0,q+dura)}c.no={f,g};
 }
-const comeca=()=>{if(ctx&&evento)evento.camadas.forEach(entra)};
+const comeca=()=>{if(ctx&&evento)evento.camadas.forEach(c=>{if(c.nome&&!buf[c.nome])abreSom(c.nome);entra(c)})};
 setInterval(comeca,500);
 function solta(s){if(!evento)return;const nos=evento.camadas.map(c=>c.no).filter(Boolean);evento=null;if(!nos.length)return;
   nos.forEach(n=>desliza(n.g.gain,0,s));setTimeout(()=>nos.forEach(n=>{try{n.f.stop()}catch(e){}n.g.disconnect()}),s*6000)}
@@ -66,7 +75,17 @@ const toque=e=>{if(e.target.closest?.('#som'))return;if(!ctx)musica(querMusica);
 addEventListener('click',toque);addEventListener('keydown',toque);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running')ctx.resume()});
 function curto(arquivo,i,vol,taxa){const b=buf[arquivo];if(!b||i<0||vol<.02||!ctx||ctx.state!=='running')return;const g=ctx.createGain(),f=ctx.createBufferSource();g.gain.value=vol;f.buffer=b;f.playbackRate.value=taxa;f.connect(g).connect(canalEfeitos);f.start(0,i+.004,.98)}
+/* perto do fim da partida, os sons das rodadas que já passaram saem da memória (um celular simples agradece) e voltam quando o jogo volta para a sala */
+const fechados=new Set();
 window.som={
+  /* baixa sons que não estão na lista do começo; com abrir, já deixa prontos para tocar */
+  async prepara(l,abrir){for(const n of l){try{await baixa(n)}catch(e){}if(abrir)abreSom(n)}},
+  larga(padrao){for(const n of NOMES)if(padrao.test(n)){fechados.add(n);delete buf[n];delete arq[n]}},
+  volta(){for(const n in buf)if(/^(podio|vitoria)-/.test(n))delete buf[n];for(const n of fechados){fechados.delete(n);ctx?abreSom(n):baixa(n)}},
+  /* força dos graves agora, de 0 a 1 */
+  nivel(){if(!mede||ctx.state!=='running')return 0;mede.getByteFrequencyData(faixa);let s=0;for(let i=1;i<5;i++)s+=faixa[i];return Math.min(1,s/4/255)},
+  /* quanto o som demora para sair do aparelho (fone sem fio atrasa bastante): a imagem espera por ele */
+  atraso(){return ctx&&ctx.state==='running'?ctx.outputLatency||ctx.baseLatency||0:0},
   abafa(n){letras=n;if(ctx)filtro.frequency.setTargetAtTime(CORTE[n],ctx.currentTime,.18)},
   fundo(v){if(v===comFundo)return;comFundo=v;if(ctx)desliza(fundo.gain,v?1:0,v?.7:.09)},
   /* "ja" = segundos que o som já deveria ter tocado: mantém todos juntos, mesmo quem reconecta */

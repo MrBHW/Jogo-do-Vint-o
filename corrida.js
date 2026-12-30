@@ -106,10 +106,12 @@ function anda(dt){
     /* na contagem ninguém manda posição: cada um espera no próprio lugar da linha */
     for(const o of ordem){const v=E.corrida.vagas[o.id];o.fant=null;o.tr=-1e9;o.b=v?[{t:-.001,x:v[0],y:v[1],vx:0,vy:0,a:0,d:v[0]<LARG/2?1:-1,c:0}]:[]}}if(f==='vale'){for(let i=0;i<8;i++)poeira(LARG*(i+.5)/8,Y(0),5);if(!par())treme=.8}}
   if(!j||fim)return;
-  const c={e:tem('e'),d:tem('d'),p:tem('p'),pp:cmd.pp,k:cmd.k};cmd.pp=cmd.k=0;resto+=dt;const q=1/120,ctx={T:0,ha:i=>obj[i]?ctx.T-obj[i][0]:1e9,preso:f==='larga',teto:f==='aquece'?Y(8.05):null,fala:(n,v)=>{
+  const c={e:tem('e'),d:tem('d'),p:tem('p'),pp:cmd.pp,k:cmd.k};resto+=dt;const q=1/120,ctx={T:0,ha:i=>obj[i]?ctx.T-obj[i][0]:1e9,preso:f==='larga',teto:f==='aquece'?Y(8.05):null,fala:(n,v)=>{
     if(n==='pulo'){som.pista('pulo',.55);poeira(j.x,j.y,3);env=Math.min(env,.012)}else if(n==='chute'){som.pista('chute',.6);env=0;seco=0;ja2.clear()}else if(n==='pouso'){if(v>170){poeira(j.x,j.y,4);som.pista('pouso',lim(v/900,.1,.45))}}
     else if(n==='mola'){som.pista('mola',.9);poeira(j.x,j.y,6);mexeMola(j.x);env=0}else if(n==='tomba'){som.pista('tomba',.8);poeira(j.x,j.y,8);if(!par())treme=Math.max(treme,.5)}else if(n==='quica')som.pista('pouso',.5);else if(n==='sacode'){poeira(j.x,j.y-30,4);som.pista('neve',.35,1.4)}else if(n==='solta'){cacos(j.x,j.y-28,26,['#ffffff','#cfe0ff','#b4ccff'],30);som.pista('neve',.9);hud.dica.hidden=true;env=0}else if(n==='afunda')env=0}};
   let n=0;while(resto>=q&&n++<14){resto-=q;ctx.T=t-resto;j.ax=j.x;j.ay=j.y;S.passo(j,n===1?c:{...c,pp:0,k:0},q,ctx);confere(t);if(f!=='larga')armadas(ctx)}
+  /* o clique só é gasto quando a física andou: em tela de 144 Hz ou mais há quadros sem passo nenhum, e ele se perdia */
+  if(n)cmd.pp=cmd.k=0;
   if(resto>=q)resto=0;
   if(f==='vale'&&toca(j,MOEDA.x,MOEDA.y,MOEDA.r)&&t-tx>.12){tx=t;envia(t);manda({t:'moeda'})}
   if((env-=dt)<=0){env=.05;envia(t)}

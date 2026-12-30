@@ -90,11 +90,11 @@ const CHUTAVEL={gelo:1,presente:1,enfeite:1,neve:1,luva:1};
 const MOLAS=[{x:7*L,y:Y(21.6),w:1.5*L,h:12,v:0},...O.filter(o=>o.k==='presente').map(o=>({x:o.x,y:o.y,w:1.7*L,h:18,o:o.i}))];
 
 /* ---------- números da física (pixels e segundos) ---------- */
-const F={corre:187,acel:1500,freia:2000,ar:1080,gelo:.17,sobe:1294,desce:1560,pulo:485,cai:580,coiote:.1,adianta:.13,mola:776,
+const F={corre:187,acel:1500,freia:2000,ar:1080,gelo:.17,sobe:1294,desce:1560,pulo:485,cai:580,coiote:.1,adianta:.2,mola:776,
   larg:20,alt:46,chuteDe:.07,chuteAte:.22,chuteFim:.34,chuteVolta:.46,alcance:44,tonto:.55,protege:1.7,gelado:1.7};
 /* tombos: velocidade para o lado e para cima, quanto cai antes de poder parar em qualquer plataforma, e quanto cai antes de um piso de segurança segurar */
 const TOMBO={chute:[255,-310,5,0],obj:[150,-190,4,0],estaca:[120,-90,8,4.5],prensa:[70,120,8,4.5],luva:[430,-250,8,4.5],treno:[370,-330,8,4.5],pendulo:[380,-300,8,4.5],cuco:[340,-270,14,11]};
-const novo=(x,y,d=1)=>({x,y,vx:0,vy:0,d,chao:0,co:0,bu:0,ch:-1,rec:0,modo:0,tm:0,y0:0,qd:0,qs:0,prot:0,rodou:0,pouso:9,anda:0,gira:0});
+const novo=(x,y,d=1)=>({x,y,vx:0,vy:0,d,chao:0,co:0,bu:0,bk:0,ch:-1,rec:0,modo:0,tm:0,y0:0,qd:0,qs:0,prot:0,rodou:0,pouso:9,anda:0,gira:0});
 /* m.ha(i) = há quantos segundos a coisa i disparou (um número grande quando está quieta) */
 const ativo=(m,i)=>{const u=m.ha(i);return u>=-.3&&u<DURA[O[i].k]};
 const quebrou=(q,m)=>{if(q.fi==null)return false;const u=m.ha(q.fi);return u>AVISO.fino&&u<DURA.fino};
@@ -167,10 +167,12 @@ function passo(j,c,dt,m){
   const f=m.fala||(()=>{}), livre=j.modo===0&&!m.preso, eixo=livre?(c.d?1:0)-(c.e?1:0):0, noChao=j.chao>=0, solo=noChao?P[j.chao]:null, ar=j.modo===0?sopro(m.T,j.y):0;
   j.pouso+=dt;j.rec=Math.max(0,j.rec-dt);if(j.modo===0)j.prot=Math.max(0,j.prot-dt);j.tm+=dt;
   if(j.modo===2&&j.tm>F.tonto){j.modo=0;j.prot=F.protege}
-  if(j.modo===3){if(c.pp){j.tm+=.2;f('sacode')}if(j.tm>F.gelado){j.modo=0;j.prot=.8;f('solta')}}
+  if(j.modo===3){if(c.pp){j.tm+=.2;f('sacode')}if(j.tm>F.gelado){j.modo=0;j.prot=.8;j.bu=0;c={...c,pp:0};f('solta')}}
   /* chute: dá um passo à frente no chão e vira voadora no ar */
   if(j.ch>=0){j.ch+=dt;if(j.ch>F.chuteFim)j.ch=-1}
-  if(livre&&c.k&&j.rec<=0){j.ch=0;j.rec=F.chuteVolta;if(eixo)j.d=eixo;f('chute');if(noChao)j.vx=j.d*Math.max(120,Math.abs(j.vx));else{j.vx=j.d*Math.max(225,Math.abs(j.vx));j.vy=Math.min(j.vy,70)}}
+  /* o chute apertado um instante antes da hora também fica guardado */
+  j.bk=c.k&&!m.preso?F.adianta:Math.max(0,j.bk-dt);
+  if(livre&&j.bk>0&&j.rec<=0){j.bk=0;j.ch=0;j.rec=F.chuteVolta;if(eixo)j.d=eixo;f('chute');if(noChao)j.vx=j.d*Math.max(120,Math.abs(j.vx));else{j.vx=j.d*Math.max(225,Math.abs(j.vx));j.vy=Math.min(j.vy,70)}}
   /* andar; o vento empurra pouco no chão e muito no ar */
   if(livre){
     if(eixo&&j.ch<0)j.d=eixo;const esc=solo&&(solo.t==='gelo'||solo.t==='piso2')?F.gelo:1, alvo=eixo*F.corre+ar*(noChao?.35:1);

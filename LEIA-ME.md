@@ -21,6 +21,8 @@ Para atualizar: envie todos os arquivos desta pasta para a raiz do repositório.
   - `corrida.js`: a corrida da moeda (nível 22); `pista.js`: mapa e física (o servidor usa o mesmo arquivo); `armadilhas.js`: as armadilhas da subida; `cenario.js`: o cenário em pixels
   - `impostor.js`: a votação dos impostores (nível 27): explicação, cartas secretas, votação e resultado
   - `decisao.js`: a grande final (nível 30)
+  - `podio.js`: o pódio depois do nível 30, com um botão do Roger para cada lugar. No começo do arquivo está o segundo da música em que cada campeão aparece
+    As músicas são `som/vitoria-<nome>.mp3`. Para trocar a de alguém, basta pôr o arquivo novo com o mesmo nome e, se for o caso, mudar o segundo
   - `guia.js`: livro de regras; `partida.js`, `placar.js`, `painel.js`: telas da partida
   - `fotos/`: foto de cada jogador, quadrada, com o `id` de `jogadores.js` no nome (`hora.webp`)
   - `personagem/`, `corrida/`, `som/`, `fonts/`: imagens, sons e letra

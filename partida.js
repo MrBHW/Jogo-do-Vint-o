@@ -13,18 +13,20 @@ function cliques(fim,fatias){
   return out;
 }
 /* da contagem à resposta, o fundo é o do tema sorteado */
-const CENA={contagem:'tema',pergunta:'tema',resposta:'tema',placar:'taca',fim:'taca'};
+const CENA={contagem:'tema',pergunta:'tema',resposta:'tema',placar:'taca'};
 /* segundos que a fase já tem */
 const passou=e=>(e.total-e.falta+performance.now()-e.chegou)/1000;
 /* Rodada Maluca: o aviso começa com o fundo de sempre; quando a tela quebra aparece o redemoinho, que fica até a roleta parar */
 /* impostores: começa como festa e, quando a luz volta, é uma cidade à noite */
 const noCaso=e=>e.maluca?.tipo==='impostor'&&['maluca','carta','voto','veredito'].includes(e.fase);
+/* pódio e ranking completo: quem cuida de tudo (fundo, som e tela) é podio.js */
+const noPodio=e=>e.fase==='podio'||e.fase==='fim';
 const naFinal=e=>e.maluca?.tipo==='final'&&['maluca','contagem','pergunta','resposta'].includes(e.fase);
 const doida=e=>e.maluca&&(e.maluca.duplas?'duplas':'maluca'), naPista=e=>e.maluca?.tipo==='corrida'&&['maluca','corrida','chegada'].includes(e.fase);
 const cenaDe=e=>naFinal(e)?['tema','final']:noCaso(e)?['tema',e.fase==='maluca'&&passou(e)<impostor.M.ALARME?'uniao':'noir']:naPista(e)?['tema','maluca']:e.fase==='maluca'&&e.maluca.duplas?['tema','duplas']:e.fase==='maluca'?(passou(e)<malucada.M.QUEBRA&&!jogo.parado?['mar']:['tema','maluca']):e.fase==='roleta'&&e.maluca?['tema',doida(e)]:[CENA[e.fase]||'mar',e.tema,CENA[e.fase]==='tema'&&doida(e)];
 /* tique-taque dos 10 segundos finais: um por segundo, e dois por segundo nos 5 últimos */
 const TIQUES=[50,51,52,53,54,55,55.5,56,56.5,57,57.5,58,58.5,59,59.5].map(s=>({nome:'tique',em:s,vol:s<55?.5:.75}));
-let chave='', cenaAtual='mar', anulou=false;
+let chave='', cenaAtual='mar', anulou=false, semHora=false;
 const LACO=[.5,38.9], LACO_CASO=[.5,43.7];
 function troca(c,tema,mal){
   const q=c+(c==='tema'?tema:'');if(q===cenaAtual)return;cenaAtual=q;
@@ -32,14 +34,23 @@ function troca(c,tema,mal){
   const k=$('corte');jogo.cortes(c,tema).forEach((x,i)=>k.children[i].style.background=x);k.className='';void k.offsetWidth;k.className='vai';
   setTimeout(()=>cenaAtual===q&&jogo.cena(c,tema,mal),330);setTimeout(()=>k.className='',900);
 }
+/* pergunta final: música de espera, em laço, até alguém arriscar; depois, a dos 60 segundos */
+const LACO_ESPERA=[.5,64.5];
+function musicaFinal(e){semHora=e.livre;if(e.livre)som.toca([{nome:'final-espera',em:0,vol:.75,musica:1,laco:LACO_ESPERA},{nome:'largada',em:0,vol:1.1}],(e.faz+performance.now()-e.chegou)/1000);
+  else som.toca([{nome:'final-musica',em:0,vol:.8,musica:1},...TIQUES],passou(e))}
 window.dirige=function(e,id){
-  const f=e.fase, k=f+e.nivel+e.pausado+(f==='corrida'?e.corrida.vez:f==='carta'?e.maluca.vez:'');
+  const f=e.fase, k=f+e.nivel+e.pausado+(f==='corrida'?e.corrida.vez:f==='carta'?e.maluca.vez:f==='podio'?`-${e.podio.passo}.${e.podio.vez}`:'');
+  podio.prepara(e.nivel);if(f==='sala')podio.descansa();
+  if(noPodio(e)){if(k===chave)return;chave=k;som.fundo(false);malucada.fecha();duplas.fecha();impostor.fecha();corrida.fecha(430);
+    /* a tela anterior só some quando a última luz se apaga */
+    podio.mostra(e,id,()=>{decisao.fecha(true);cenaAtual='temapodio';jogo.cena('tema','podio')});return}
+  podio.fecha();
   if(f==='maluca'&&k===chave)return; /* no meio do aviso, só ele mexe no fundo */
   if(k===chave&&f==='corrida')corrida.atualiza(e);
   if(k===chave&&f==='chegada'&&e.anulada!==anulou){anulou=e.anulada;corrida.chega(e,id)}
   if(k===chave&&(f==='carta'||f==='voto'))impostor.atualiza(e);
   if(k===chave&&f==='veredito'&&e.anulada!==anulou){anulou=e.anulada;impostor.revela(e,id)}
-  if(k===chave&&naFinal(e)){decisao.atualiza(e);if(f==='resposta'&&e.anulada!==anulou){anulou=e.anulada;decisao.revela(e,id)}}
+  if(k===chave&&naFinal(e)){decisao.atualiza(e);if(f==='pergunta'&&semHora&&!e.livre&&!e.pausado)musicaFinal(e);if(f==='resposta'&&e.anulada!==anulou){anulou=e.anulada;decisao.revela(e,id)}}
   if(f==='resposta'&&k===chave&&e.anulada)duplas.fecha(true); /* anulou no meio da revelação das duplas */
   troca(...cenaDe(e));if(k===chave)return;chave=k;
   const ja=passou(e);
@@ -48,11 +59,11 @@ window.dirige=function(e,id){
   som.fundo(f==='sala');if(f!=='maluca')malucada.fecha();duplas.fecha();if(!noCaso(e))impostor.fecha();if(!naFinal(e)||e.pausado&&id)decisao.fecha();if(!naPista(e))corrida.fecha(430);
   if(f==='placar'&&e.nivel>23&&e.nivel<27)impostor.prepara().catch(()=>0);
   if(e.pausado||f==='sala'){som.cala(.12);if(naFinal(e)&&!id)decisao[f==='pergunta'?'pergunta':'conta'](e,id)}
-  /* grande final: explicação, contagem, 2 minutos de pergunta e a revelação */
+  /* grande final: explicação, contagem, pergunta (sem relógio até alguém arriscar; aí, 60 segundos) e a revelação */
   else if(naFinal(e)){
     if(f==='maluca'){som.toca([{nome:'final-abre',em:0},{nome:'final-abre-musica',em:0,vol:.6,musica:1}],ja);decisao.explica(e,id)}
     else if(f==='contagem'){som.toca([{nome:'contagem',em:0}],ja);decisao.conta(e,id)}
-    else if(f==='pergunta'){som.toca([{nome:'final-musica',em:0,vol:.8,musica:1},{nome:'largada',em:0,vol:1.1},...TIQUES.map(t=>({...t,em:t.em+60}))],ja);decisao.pergunta(e,id)}
+    else if(f==='pergunta'){musicaFinal(e);decisao.pergunta(e,id)}
     else{anulou=e.anulada;som.toca(decisao.revela(e,id),e.faz/1000)}}
   /* corrida da moeda: apresentação; aquecimento e corrida (música em laço até alguém chegar); chegada */
   else if(f==='maluca'&&e.maluca.tipo==='corrida'){som.toca([{nome:'corrida-abre',em:0},{nome:'corrida-abre-musica',em:0,vol:.42,musica:1}],ja);corrida.apresenta(e,id)}
@@ -64,7 +75,6 @@ window.dirige=function(e,id){
   else if(f==='veredito'){anulou=e.anulada;som.toca(impostor.revela(e,id),e.faz/1000)}
   /* placar não tem música: toca só o som de quem está em primeiro, em toda rodada, mesmo quando ele apenas continua lá */
   else if(f==='placar'){if(e.lider)som.toca([{nome:'lider-'+e.lider,em:0},...(e.troca?.de?[{som:'golpe',em:-.13}]:[])],e.faz/1000-tempoLider(e));else som.cala(.12)}
-  else if(f==='fim'){if(e.lider)som.toca([{nome:'lider-'+e.lider,em:0}],e.faz/1000-.5);else som.cala(.12)}
   else if(f==='maluca'&&e.maluca.duplas){som.toca([{nome:'duplas-efeitos',em:0},{nome:'duplas-musica',em:0,vol:.62,musica:1}],ja);duplas.sorteio(e,id)}
   else if(f==='maluca'){const ids=Object.keys(e.temas),M=malucada.M;
     som.toca([{nome:'roleta-tensao',em:0,vol:.72,musica:1,ate:M.TRAVA},...cliques(pecas.giro(ids,pecas.falso(e)),ids.length).filter(c=>c.em<M.TRAVA),{nome:'maluca-efeitos',em:M.TRAVA},{nome:'maluca-musica',em:M.QUEBRA,vol:.62,musica:1}],ja);
@@ -90,7 +100,8 @@ function pinta(){
     par=mal?.duplas?.find(d=>d.includes(m.id))?.filter(i=>i!==m.id).map(i=>E.jogadores.find(j=>j.id===i)), com=par&&X(pecas.junta(par.map(j=>j.nome))),
     selo=mal?`<p class="selo${eu3||par?' meu':''}">${eu3?'Valendo 3X para você!':par?`<span class="fotos">${par.map(j=>`<img src="fotos/${j.id}.webp" alt="" onerror="this.remove()">`).join('')}</span>Em dupla com ${com}`:'Rodada Maluca'}</p>`:'';
   if(f+E.nivel!==faseAntes){faseAntes=f+E.nivel;escolha=null;$('partida').scrollTop=0;C._h=null}
-  poe($('jtopo'),f==='fim'?'<p>Fim de jogo</p>':`${niveis(E)}<p>${num(m.pontos)} pontos</p>`);
+  if(noPodio(E))return poe($('jtopo'),''),poe(C,'');
+  poe($('jtopo'),`${niveis(E)}<p>${num(m.pontos)} pontos</p>`);
   if(E.pausado)return poe(C,boneco('dormiu').replace('pip','pip soneca')+'<div class="centro"><h2>Pausa</h2><p>O Roger já volta com o jogo.</p></div>');
   if(naFinal(E)||naPista(E)||noCaso(E)||f==='maluca'&&mal.duplas)poe(C,'');
   else if(f==='roleta'||f==='maluca'){const t=f==='roleta'?E.tema:pecas.falso(E), d=E.jogadores.find(j=>j.tema===t);
@@ -107,7 +118,6 @@ function pinta(){
     const sub=E.anulada?'O Roger anulou esta pergunta. Ninguém ganha nem perde pontos.':ok?(eu3?'Seus pontos valeram 3X!':seu?'No seu tema, vale mais!':'E nem era o seu tema!'):eu3?(seu?'Logo no seu tema, e valendo 3X…':'A chance do 3X passou.'):seu?'Logo no seu tema…':'Seus pontos continuam iguais.';
     if(poe(C,`<div class="veredito ${ok||E.anulada?'bom':'ruim2'}">${boneco(E.anulada?'explica':ok?(seu?'orgulhoso':'festa'):!m.resp?'dormiu':seu?'triste':'semgraca')}<div><h1>${tit}</h1>${E.anulada?'':`<strong>${g?sinal(g):'0'}${ok&&eu3?`<span class="tri3">${malucada.ESTRELA}<i>3X</i></span>`:''}</strong>`}<p>${sub}</p><p class="certa2">Resposta certa: <b>${LET[E.pergunta.certa]}, ${X(E.pergunta.ops[E.pergunta.certa])}</b></p></div></div>`)&&ok&&!E.anulada)jogo.salva(eu3?12:seu?8:4);
   }else if(f==='placar'){if(poe(C,`<div class="palco"><h1 data-depois="${pecas.manchete(E,eu.id)}">Você está em ${m.lugar}º</h1>${rank(E,eu.id)}</div>`))animaPlacar(C,E)}
-  else if(f==='fim')poe(C,`<div class="palco fim"><h1>${(v=>m.lugar===1&&v.length===1?'Você venceu!':X(pecas.junta(v))+(v.length>1?' venceram!':' venceu!'))(E.jogadores.filter(j=>j.noJogo&&j.lugar===1).map(j=>j.nome))}</h1><div class="podio">${boneco(E.jogadores.filter(j=>j.noJogo).length>2&&m.lugar===Math.max(...E.jogadores.filter(j=>j.noJogo).map(j=>j.lugar))?'triste':'campeao')}${rank(E,eu.id)}</div></div>`)&&jogo.salva(9);
   tique();
 }
 function responde(op){if(!E||E.fase!=='pergunta'||E.pausado||escolha!=null||E.jogadores.find(j=>j.id===eu.id).resp||!E.pergunta?.ops[op])return;
@@ -117,15 +127,15 @@ addEventListener('keydown',e=>{if(!document.body.classList.contains('jogando')||
 
 function tique(){if(!E)return;const s=Math.max(0,Math.ceil((E.pausado?E.falta:E.falta-(performance.now()-E.chegou))/1000));
   document.querySelectorAll('.tela [data-tempo]').forEach(t=>{if(t.textContent!==''+s)t.textContent=s;t.classList.toggle('fim',E.fase==='pergunta'&&s<=10)});
-  jogo.pressa(E.fase==='pergunta'&&!E.pausado&&s<=10)}
+  jogo.pressa(E.fase==='pergunta'&&!E.pausado&&!E.livre&&s<=10)}
 setInterval(tique,120);
 
 rede.aoEstado(e=>{E=e;if(!eu)return;
   if(eu.id==='admin')return dirige(e,null);
-  const m=e.jogadores.find(j=>j.id===eu.id), dentro=e.fase!=='sala'&&m.noJogo;
+  const m=e.jogadores.find(j=>j.id===eu.id), dentro=e.fase!=='sala'&&(m.noJogo||noPodio(e)); /* quem não jogou também pode assistir ao pódio */
   document.body.classList.toggle('jogando',dentro);
-  if(dentro){guia.jogou();dirige(e,eu.id);jogo.relogio(e.fase==='fim'?5:e.nivel/e.niveis*4.9);pinta()}else{malucada.fecha(true);decisao.fecha(true);corrida.fecha();chave||(chave='-');if(e.fase==='sala'){som.fundo(true);som.cala();troca('mar');chave='-'}}
+  if(dentro){guia.jogou();dirige(e,eu.id);jogo.relogio(e.nivel/e.niveis*4.9);pinta()}else{malucada.fecha(true);decisao.fecha(true);corrida.fecha();if(e.fase==='sala')podio.descansa();podio.fecha();chave||(chave='-');if(e.fase==='sala'){som.fundo(true);som.cala();troca('mar');chave='-'}}
 });
-rede.aoCorrida(m=>corrida.recebe(m));
+rede.aoCorrida(m=>corrida.recebe(m));rede.aoFogo(m=>podio.recebe(m));
 window.partida={entra(quem){eu=quem;for(const p of['festa','campeao','chuta','tenso','orgulhoso','dormiu','semgraca','triste'])new Image().src=`personagem/${p}.webp`;if(E)rede.repete()}};
 }

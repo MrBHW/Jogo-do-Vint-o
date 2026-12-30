@@ -172,11 +172,13 @@ let cena='mar',pecasR=[],angulo=0,batida=0,corre=false,limpoR=null;
 let W,H,E,em,rel,marY,fogos=[],ponteiro=0,ultimo=0,cor=0,limpo;
 const flocos=Array.from({length:46},()=>[Math.random(),Math.random(),sorte(1.2,3.4),sorte(.02,.05)]);
 
-function solta(x,y,r,frente,atraso=0){fogos.push({x,y,r,frente,t:agora()+atraso,c:PARES[cor++%5],n:Math.round(sorte(16,23)),g:sorte(0,6)});if(fogos.length>16)fogos.shift();if(parado)quadro()}
-const lugar=()=>em&&(cena==='relogio'||cena==='tema')?[sorte(.05,.95)*W,sorte(.12,.34)*H]:em?[sorte(.08,.95)*W,(Math.random()<.25?sorte(.03,.1):sorte(.6,.84))*H]:[sorte(.46,.98)*W,sorte(.06,.44)*H];
-function rojao(a=0,f=false){const[x,y]=lugar();solta(x,y,Math.min(W,H)*sorte(.2,.33),f,a)}
-function salva(n){for(let i=0;i<n;i++)rojao(i*.13,i%3===2)}
-addEventListener('pointerdown',e=>{if(!e.target.closest('button,.campo'))solta(e.clientX,e.clientY,Math.min(W,H)*.22,true)});
+let corToque=null;
+function solta(x,y,r,frente,atraso=0,c){fogos.push({x,y,r,frente,t:agora()+atraso,c:c||PARES[cor++%5],n:Math.round(sorte(16,23)),g:sorte(0,6)});if(fogos.length>16)fogos.shift();if(parado)quadro()}
+const lugar=()=>cena==='tema'&&assunto==='podio'?[sorte(.05,.95)*W,sorte(.08,em?.42:.46)*H]:em&&(cena==='relogio'||cena==='tema')?[sorte(.05,.95)*W,sorte(.12,.34)*H]:em?[sorte(.08,.95)*W,(Math.random()<.25?sorte(.03,.1):sorte(.6,.84))*H]:[sorte(.46,.98)*W,sorte(.06,.44)*H];
+function rojao(a=0,f=false,c){const[x,y]=lugar();solta(x,y,Math.min(W,H)*sorte(.2,.33),f,a,c)}
+function salva(n,cs){for(let i=0;i<n;i++)rojao(i*.13,i%3===2,cs&&cs[i%cs.length])}
+/* no escuro do pódio o toque não solta fogo: ninguém estraga o suspense */
+addEventListener('pointerdown',e=>{if(!e.target.closest('button,.campo')&&!(cena==='tema'&&assunto==='podio'&&CENAS.podio.e.luz<.5))solta(e.clientX,e.clientY,Math.min(W,H)*.22,true,0,corToque)});
 
 function fogo(f,t){
   const a=t-f.t+(parado?.75:0);
@@ -291,7 +293,7 @@ function tematica(t){
   const S=prepara(assunto);tc+=lim(t-tAntes,0,.1)*(corre?1.9:/maluca|duplas/.test(assunto)?.65:doido?1.35:1);tAntes=t;
   g.setTransform(1,0,0,1,0,0);g.drawImage(S.limpo,0,0);g.setTransform(E,0,0,E,0,0);
   g.save();g.lineJoin=g.lineCap='round';CENAS[assunto].anima(g,S,parado?4:tc,corre);g.restore();
-  g.drawImage(S.veu,0,0,W,H);
+  if(CENAS[assunto].forca!==0)g.drawImage(S.veu,0,0,W,H);
   if(doido&&assunto!==doido)CENAS[doido].tempero(g,S,parado?4:tc);
   for(const f of fogos)fogo(f,t);
   if(corre&&!parado){g.fillStyle=`rgba(255,40,50,${.15*(1-(t*2%1))})`;g.fillRect(0,0,W,H)}
@@ -327,7 +329,7 @@ function mede(){
 }
 if(gl){
 const fs=`precision highp float;
-uniform sampler2D S;uniform vec2 R;uniform float T,M;
+uniform sampler2D S;uniform vec2 R;uniform float T,M,L;
 void main(){
   vec2 u=gl_FragCoord.xy/R;float y=1.-u.y;
   if(y<M){gl_FragColor=texture2D(S,u);return;}
@@ -336,11 +338,11 @@ void main(){
   o=floor(o*2.5+.5)/2.5;
   vec2 q=vec2(u.x+o*.011*(.35+d)/a,1.-(M-(y-M)*(M<.85?1.75:3.4)));
   vec3 c=texture2D(S,clamp(q,0.,1.)).rgb;
-  c=mix(c,vec3(.012,.05,.27),.40+.22*d);
+  c=mix(c,vec3(.012,.05,.27)*L,.40+.22*d);
   float l=sin(z*9.+x*3.+sin(x*5.+T*.7)*1.6+T)*sin(x*(5.+9.*(1.-d))+z*2.-T*.5);
-  c=mix(c,vec3(.16,.50,1.),smoothstep(.62,.66,l)*.5);
-  c=mix(c,vec3(.75,.93,1.),smoothstep(.90,.92,l)*.55);
-  c=mix(vec3(.55,.85,1.),c,smoothstep(0.,.012,d));
+  c=mix(c,vec3(.16,.50,1.),smoothstep(.62,.66,l)*.5*L);
+  c=mix(c,vec3(.75,.93,1.),smoothstep(.90,.92,l)*.55*L);
+  c=mix(vec3(.55,.85,1.),c,max(1.-L,smoothstep(0.,.012,d)));
   gl_FragColor=vec4(c,1.);}`;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
 const p=gl.createProgram();
@@ -352,13 +354,15 @@ if(gl.getProgramParameter(p,gl.LINK_STATUS)){
   const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   for(const[k,v]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-  const u=n=>gl.getUniformLocation(p,n),uR=u('R'),uT=u('T'),uM=u('M');
-  pinte=t=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,ceu);gl.uniform2f(uR,tela.width,tela.height);gl.uniform1f(uT,t);gl.uniform1f(uM,cena==='mar'?marY/H:2);gl.drawArrays(gl.TRIANGLES,0,3)};
+  const u=n=>gl.getUniformLocation(p,n),uR=u('R'),uT=u('T'),uM=u('M'),uL=u('L');
+  pinte=t=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,ceu);gl.uniform2f(uR,tela.width,tela.height);gl.uniform1f(uT,t);gl.uniform1f(uL,cena==='tema'&&assunto==='podio'?Math.min(1,CENAS.podio.e.luz):1);gl.uniform1f(uM,cena==='mar'?marY/H:cena==='tema'&&CENAS[assunto].fundo&&(prontas.find(s=>s.n===assunto)?.mar||0)?prontas.find(s=>s.n===assunto).mar/H:2);gl.drawArrays(gl.TRIANGLES,0,3)};
 }}
 addEventListener('resize',mede);mede();
 if(parado){rojao();rojao()}
 else{salva(2);const laco=()=>{if(!dorme&&!document.body.classList.contains('dentro'))quadro();requestAnimationFrame(laco)};requestAnimationFrame(laco)}
-window.jogo={parado,salva,/* durante a corrida o cenário de trás descansa */dorme(v){dorme=v},/* c = mar, taca, relogio ou tema; no último, n é a chave do tema em jogadores.js.
+window.jogo={parado,salva,
+  /* fogo em um ponto da tela, nas cores pedidas; cor dos fogos que nascem no toque; cores da moldura em volta da janela */
+  fogo(x,y,c,r=.22,frente=true){solta(x,y,Math.min(W,H)*r,frente,0,c)},toque(c){corToque=c},moldura(c){if(parent!==self)parent.postMessage({moldura:c},location.origin==='null'?'*':location.origin)},redesenha(){if(parado)quadro()},/* durante a corrida o cenário de trás descansa */dorme(v){dorme=v},/* c = mar, taca, relogio ou tema; no último, n é a chave do tema em jogadores.js.
      m = Rodada Maluca valendo ('maluca' ou 'duplas'): o cenário do tema ganha raios e confete */
   cena(c,n,m){doido=m||false;if(c==='tema'&&!CENAS[n])c='relogio';cena=c;assunto=n;fogos=[];tAntes=agora();
     document.body.classList.toggle('taca',c==='taca');document.body.classList.toggle('tematico',c==='tema'||c==='relogio');
@@ -379,6 +383,7 @@ if(matchMedia('(hover:hover)').matches)inp.focus({preventScroll:true});
 <script src="corrida.js"></script>
 <script src="impostor.js"></script>
 <script src="decisao.js"></script>
+<script src="podio.js"></script>
 <script src="placar.js"></script>
 <script src="partida.js"></script>
 </body>

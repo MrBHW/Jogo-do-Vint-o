@@ -1,18 +1,18 @@
 /* Regras do jogo. Roda no servidor; só aqui existem a resposta certa e os pontos. */
 (function(f){typeof module==='object'?module.exports=f(require('./arbitro.js')):window.criarJogo=f(window.criaArbitro)})(function(criaArbitro){return function({jogadores,temas,perguntas,aoMudar,aoCorrida=()=>{},tempos}){
-const NIVEIS=30, TERCO=10, T=tempos||{maluca:20000,duplas:42000,corrida:50000,impostor:71000,carta:1600,voto:5000,final:57000,decisiva:120000,aquece:12000,largada:3600,roleta:7500,contagem:5000,pergunta:60000};
+const NIVEIS=30, TERCO=10, T=tempos||{maluca:20000,duplas:42000,corrida:50000,impostor:71000,carta:1600,voto:5000,final:57000,decisiva:60000,aquece:12000,largada:3600,roleta:7500,contagem:5000,pergunta:60000};
 /* Rodada Maluca: em qual nível cai e qual é a regra. 
    lanternas = os 2 últimos do placar ganham 3x se acertarem
    duplas    = duplas sorteadas: só ganha se os dois acertarem; se um errar, os dois perdem pontos
    corrida   = não tem pergunta: quem pegar a moeda dourada primeiro ganha PREMIO pontos
    impostor  = o grupo vota em uma resposta só, sem limite de tempo. 3 de cada 8 são impostores: sabem a certa e só ganham se o grupo errar.
                Cada um do lado vencedor ganha PREMIO_GRUPO; o outro lado não ganha nada
-   final     = a última pergunta, fora dos temas e com 2 minutos. O PRIMEIRO que responder arrisca tudo: acertou, dobra o total; errou, fica com zero.
+   final     = a última pergunta, fora dos temas e sem relógio. O PRIMEIRO que responder arrisca tudo: acertou, dobra o total; errou, fica com zero. Aí começam os 60 segundos dos outros.
                Os outros respondem depois, sem risco, valendo pontos normais */
 const MALUCAS={8:'lanternas',14:'duplas',22:'corrida',27:'impostor',30:'final'}, PREMIO=5000, PREMIO_GRUPO=3000, SEM_TEMA=['corrida','impostor','final'];
 const mistura=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const P=jogadores.map(j=>({...j,online:false,pronto:false,leu:false,noJogo:false,pontos:0,lugar:0,mudou:0,resp:null,ganho:0,acertos:0}));
-let fase='sala',nivel=0,ordem=[],q=null,fimEm=0,resto=0,pausado=false,timer=null,anulada=false,lider=null,troca=null,visto=null,desde=Date.now(),faseAnt='',maluca=null,corre=null,vez=0,caso=null,usadas=[];
+let fase='sala',nivel=0,ordem=[],q=null,fimEm=0,resto=0,pausado=false,timer=null,anulada=false,lider=null,troca=null,visto=null,desde=Date.now(),faseAnt='',maluca=null,corre=null,vez=0,caso=null,usadas=[],podio=null;const ultimoFogo={};
 
 /* a partida tem 3 partes de 10 níveis (fácil, média e difícil). Em cada parte saem os 8 temas e 2 deles repetem,
    sempre dois diferentes. Assim cada tema sai 3 ou 4 vezes, e todo dono pega o seu tanto no começo quanto no fim.
@@ -28,8 +28,10 @@ function sorteiaTemas(){
   for(const n of sem)o.splice(n-1,0,null);
   return o;
 }
-const falta=()=>pausado?resto:Math.max(0,fimEm-Date.now());
-function agenda(ms){clearTimeout(timer);fimEm=Date.now()+ms;timer=setTimeout(passa,ms)}
+/* final: enquanto ninguém arrisca, não há relógio. A pergunta só anda com a primeira resposta ou se o Roger encerrar */
+const livre=()=>fase==='pergunta'&&maluca?.tipo==='final'&&!maluca.quem;
+const falta=()=>livre()?0:pausado?resto:Math.max(0,fimEm-Date.now());
+function agenda(ms){clearTimeout(timer);if(livre())return;fimEm=Date.now()+ms;timer=setTimeout(passa,ms)}
 function passa(){
   if(fase==='maluca'&&maluca.tipo==='corrida')largada();
   else if(fase==='maluca'&&maluca.tipo==='impostor')abreCartas();
@@ -163,13 +165,33 @@ function abrePlacar(){
   visto=[...r].sort((a,b)=>b.pontos-a.pontos||(b.id===lider)-(a.id===lider)||a.nome.localeCompare(b.nome)).map(p=>[p.id,p.pontos]);
   fase='placar';
 }
+/* pódio: depois do último nível não existe placar. O Roger revela um lugar por vez, do 3º ao campeão, e até lá os pontos ficam escondidos de todo mundo.
+   passo 0 = abertura; 3, 2 e 1 = o lugar que está sendo revelado. Com menos de 3 jogadores, começa no lugar que existir.
+   Empate em pontos: fica na frente quem acertou mais; se ainda empatar, quem já liderava */
+function abrePodio(){
+  clearTimeout(timer);const r=P.filter(p=>p.noJogo).sort((a,b)=>b.pontos-a.pontos||b.acertos-a.acertos||(b.id===lider)-(a.id===lider)||a.nome.localeCompare(b.nome));
+  if(!r.length)return;r.forEach((p,i)=>{p.lugar=i+1;p.mudou=0});lider=r[0].id;podio={passo:0,vez:0,ordem:r.map(p=>p.id)};fase='podio';
+}
+const oculto=()=>fase==='podio'||fase==='resposta'&&nivel===NIVEIS&&!anulada;
+/* o que já dá para mostrar: só os lugares revelados, ou o que está sendo revelado agora */
+function visaoPodio(){
+  if(!podio||fase!=='podio'&&fase!=='fim')return null;const l={};
+  for(let k=1;k<=Math.min(3,podio.ordem.length);k++)if(fase==='fim'||podio.passo&&k>=podio.passo){const p=P.find(x=>x.id===podio.ordem[k-1]);l[k]={id:p.id,pontos:p.pontos,acertos:p.acertos}}
+  return{passo:podio.passo,vez:podio.vez,n:podio.ordem.length,lugares:l,...(fase==='fim'?{ordem:podio.ordem}:{})};
+}
+/* depois que o campeão aparece, cada toque na tela solta um fogo que todo mundo vê */
+function fogo(id,m){
+  if(fase!=='fim'&&!(fase==='podio'&&podio.passo===1))return;const{x,y}=m,t=Date.now();
+  if(typeof x!=='number'||typeof y!=='number'||!(x>=0&&x<=1&&y>=0&&y<=1)||t-(ultimoFogo[id]||0)<140)return;
+  ultimoFogo[id]=t;aoCorrida({t:'fogo',id,x:Math.round(x*1000)/1000,y:Math.round(y*1000)/1000});
+}
 function encerra(){
   clearTimeout(timer);pausado=false;fase='resposta';
   P.filter(p=>p.noJogo).forEach(p=>{p.ganho=conta(p);p.pontos+=p.ganho;if(p.resp?.op===q.certa)p.acertos++});
   classifica();aoMudar();
 }
 const jogo={
-  conecta(id,on){const p=P.find(x=>x.id===id);if(!p)return;p.online=on;if(!on){p.saiu=Date.now();if(fase==='sala')p.pronto=false}if(on&&fase!=='sala'&&fase!=='fim'){p.noJogo=true;if(fase==='corrida')corre.entra(id);
+  conecta(id,on){const p=P.find(x=>x.id===id);if(!p)return;p.online=on;if(!on){p.saiu=Date.now();if(fase==='sala')p.pronto=false}if(on&&!['sala','podio','fim'].includes(fase)){p.noJogo=true;if(fase==='corrida')corre.entra(id);
     /* voltou durante a explicação da corrida: ganha lugar na largada */
     else if(fase==='maluca'&&maluca.tipo==='corrida'&&!maluca.vagas.includes(id))maluca.vagas=[...maluca.vagas,id];
     /* chegou depois do sorteio das cartas: entra como detetive */
@@ -177,21 +199,24 @@ const jogo={
     if(fase==='carta')confereCartas();aoMudar()},
   jogador(id,m){
     const p=P.find(x=>x.id===id);if(!p)return;
+    if(m.t==='fogo')return fogo(id,m);
     if(fase==='corrida')return corre.recebe(id,m);
     if(fase==='carta'||fase==='voto'){if(votante(p,m))aoMudar();return}
     /* o jogador alterna entre pronto e não pronto; em qualquer dos dois, já passou pelas regras */
     if(m.t==='pronto'&&fase==='sala'){p.pronto=m.v!==false;p.leu=true}
     else if(m.t==='responde'&&fase==='pergunta'&&!pausado&&!p.resp&&Number.isInteger(m.op)&&m.op>=0&&m.op<4&&m.nivel===nivel){
-      const ms=falta();if(ms<=0)return;
-      p.resp={op:m.op,s:Math.min(60,Math.max(1,Math.ceil(ms/(maluca?.tipo==='final'?2000:1000))))};
-      if(maluca?.tipo==='final'&&!maluca.quem)maluca={...maluca,quem:id};
+      const abre=livre(),ms=abre?60000:falta();if(ms<=0)return;
+      p.resp={op:m.op,s:Math.min(60,Math.max(1,Math.ceil(ms/1000)))};
+      /* final: a primeira resposta liga o relógio dos outros */
+      if(abre){maluca={...maluca,quem:id};agenda(dura())}
       if(P.every(x=>!x.noJogo||x.resp))return encerra();
     }else return;
     aoMudar();
   },
   admin(m){
+    if(m.t==='fogo')return fogo('admin',m);
     if(m.t==='comecar'&&fase==='sala'&&P.some(p=>p.online)){
-      ordem=sorteiaTemas();nivel=0;caso=null;lider=troca=visto=null;P.forEach(p=>Object.assign(p,{noJogo:p.online,pontos:0,lugar:0,mudou:0,acertos:0}));abreNivel();
+      ordem=sorteiaTemas();nivel=0;caso=podio=null;lider=troca=visto=null;P.forEach(p=>Object.assign(p,{noJogo:p.online,pontos:0,lugar:0,mudou:0,acertos:0}));abreNivel();
     }
     else if(m.t==='pausar'&&['roleta','contagem','pergunta'].includes(fase)){
       if(pausado){pausado=false;agenda(resto)}else{resto=falta();pausado=true;clearTimeout(timer)}
@@ -214,22 +239,27 @@ const jogo={
     else if(m.t==='anular'&&['resposta','chegada','veredito'].includes(fase)&&!anulada){
       anulada=true;P.forEach(p=>{if(q&&p.resp?.op===q.certa)p.acertos--;p.pontos-=p.ganho;p.ganho=0});classifica();
     }
-    else if(m.t==='placar'&&['resposta','chegada','veredito'].includes(fase)){corre?.para();abrePlacar()}
-    else if(m.t==='proximo'&&fase==='placar'){if(nivel<NIVEIS)abreNivel();else fase='fim'}
-    else if(m.t==='zerar'){clearTimeout(timer);corre?.para();corre=null;fase='sala';nivel=0;q=maluca=caso=null;pausado=false;P.forEach(p=>Object.assign(p,{noJogo:false,pontos:0,lugar:0,mudou:0,resp:null,ganho:0,pronto:false,leu:p.leu||p.noJogo}))}
+    else if(m.t==='placar'&&['resposta','chegada','veredito'].includes(fase)){corre?.para();if(nivel<NIVEIS)abrePlacar();else abrePodio()}
+    else if(m.t==='proximo'&&fase==='placar'&&nivel<NIVEIS)abreNivel();
+    /* o passo vem junto: dois cliques seguidos não pulam um lugar */
+    else if(m.t==='proximo'&&fase==='podio'){if(m.passo!==undefined&&m.passo!==podio.passo)return;if(podio.passo===1)fase='fim';else podio.passo=podio.passo?podio.passo-1:Math.min(3,podio.ordem.length)}
+    else if(m.t==='repetir'&&fase==='podio'&&podio.passo)podio.vez++;
+    else if(m.t==='zerar'){clearTimeout(timer);corre?.para();corre=null;fase='sala';nivel=0;q=maluca=caso=podio=null;pausado=false;P.forEach(p=>Object.assign(p,{noJogo:false,pontos:0,lugar:0,mudou:0,resp:null,ganho:0,pronto:false,leu:p.leu||p.noJogo}))}
     else return;
     aoMudar();
   },
   /* o que cada um pode ver: a resposta certa só chega ao jogador na revelação */
   visao(id){
-    if(fase!==faseAnt){faseAnt=fase;desde=Date.now()}
-    const adm=id==='admin', rev=['resposta','placar','chegada','veredito'].includes(fase), ve=q&&(adm||rev||fase==='voto'||(fase==='pergunta'&&!pausado));
-    return {fase,nivel,niveis:NIVEIS,pausado,falta:falta(),total:dura(),faz:Date.now()-desde,lider:fase==='placar'||fase==='fim'?lider:null,troca:fase==='placar'?troca:null,anulada,temas,tema:q&&!['sala','fim','maluca'].includes(fase)?q.tema:null,
-      maluca:fase==='sala'||fase==='fim'?null:maluca?.tipo==='impostor'?{...maluca,...visaoCaso(id,adm)}:maluca,
+    const parte=fase+(podio?`${podio.passo}.${podio.vez}`:'');if(parte!==faseAnt){faseAnt=parte;desde=Date.now()}
+    const adm=id==='admin', esconde=oculto(), rev=['resposta','placar','chegada','veredito'].includes(fase), ve=q&&(adm||rev||fase==='voto'||(fase==='pergunta'&&!pausado));
+    return {fase,nivel,niveis:NIVEIS,pausado,falta:falta(),total:dura(),livre:livre(),faz:Date.now()-desde,lider:fase==='placar'||fase==='fim'?lider:null,troca:fase==='placar'?troca:null,anulada,temas,tema:q&&!['sala','fim','podio','maluca'].includes(fase)?q.tema:null,podio:visaoPodio(),
+      maluca:['sala','podio','fim'].includes(fase)?null:maluca?.tipo==='impostor'?{...maluca,...visaoCaso(id,adm)}:maluca,
       corrida:corre&&(fase==='corrida'||fase==='chegada')?{vez,...corre.estado(),...(fase==='chegada'?{resumo:corre.resumo()}:{})}:null,...(adm&&fase==='placar'&&MALUCAS[nivel+1]?{vemMaluca:MALUCAS[nivel+1]}:{}),
       pergunta:ve?{texto:q.texto,ops:q.ops,...(adm||rev?{certa:q.certa}:{}),...(rev&&maluca?.tipo==='final'?{porque:q.porque}:{})}:null,
-      jogadores:P.map(p=>({id:p.id,nome:p.nome,tema:p.tema,online:p.online,pronto:p.pronto,leu:p.leu,noJogo:p.noJogo,pontos:p.pontos,lugar:p.lugar,mudou:p.mudou,antes:p.antes||0,pontosAntes:p.pontosAntes||0,acertos:p.acertos,
-        respondeu:!!p.resp,ganho:rev?p.ganho:0,...(adm||rev||p.id===id?{resp:p.resp}:{}),...(adm?{codigo:p.codigo}:{})}))};
+      jogadores:P.map(p=>({id:p.id,nome:p.nome,tema:p.tema,online:p.online,pronto:p.pronto,leu:p.leu,noJogo:p.noJogo,
+        /* enquanto o pódio não termina, os pontos que vão para as telas são os de antes da pergunta final */
+        ...(esconde?{pontos:p.pontos-p.ganho,lugar:0,mudou:0,acertos:0,ganho:0}:{pontos:p.pontos,lugar:p.lugar,mudou:p.mudou,acertos:p.acertos,ganho:rev?p.ganho:0}),antes:p.antes||0,pontosAntes:p.pontosAntes||0,
+        respondeu:!!p.resp,...(adm||rev||p.id===id?{resp:p.resp}:{}),...(adm?{codigo:p.codigo}:{})}))};
   }
 };
 return jogo;

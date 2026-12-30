@@ -24,8 +24,8 @@ window.pecas={manchete:(E,eu)=>{const n=id=>id===eu?'você':X(E.jogadores.find(j
   X,num,sinal,LET,junta,giro:(ids,alvo)=>360*6-(ids.indexOf(alvo)+.5)*360/ids.length,
   niveis:E=>`<p>Nível ${E.nivel} de ${E.niveis}</p><div class="niveis" aria-hidden="true">${Array.from({length:E.niveis},(_,i)=>`<i class="${i+1<E.nivel?'foi':i+1===E.nivel?'vez':''}"></i>`).join('')}</div>`,
   quadro:(E,dono,tempo)=>`<div class="quadro"><p class="sobre" style="--c:${E.temas[E.tema].cor}">${X(E.temas[E.tema].nome)}, ${dono||'tema de '+X(E.jogadores.find(j=>j.tema===E.tema).nome)}${tempo?'<time data-tempo></time>':''}</p><h2>${X(E.pergunta.texto)}</h2></div>`,
-  rank(E,meu){const fim=E.fase==='fim', J=E.jogadores.filter(j=>j.noJogo).sort((a,b)=>b.pontos-a.pontos||(b.id===E.lider)-(a.id===E.lider)||a.nome.localeCompare(b.nome)), max=Math.max(1,...J.map(j=>j.pontos));
-    return `<ol class="rank">${J.map(j=>`<li data-id="${j.id}" class="${j.id===E.lider?'um':''} ${j.id===meu?'eu':''}" style="--c:${E.temas[j.tema].cor};--w:${(46+54*Math.max(0,j.pontos)/max).toFixed(1)}%"><span>${j.lugar}º</span><b>${X(j.nome)}</b>${E.maluca&&!fim&&j.ganho>0&&E.maluca.ids.includes(j.id)?'<i class="tri">3X</i>':''}${E.maluca?.tipo==='corrida'&&!fim&&j.ganho>0?'<i class="tri moeda">Moeda</i>':''}${E.maluca?.tipo==='impostor'&&!fim&&j.ganho>0?`<i class="tri caso ${E.maluca.venceu==='impostor'?'imp':''}">${E.maluca.venceu==='impostor'?'Impostor':'Detetive'}</i>`:''}${E.maluca?.tipo==='final'&&!fim&&!E.anulada&&j.id===E.maluca.quem?`<i class="tri ${j.ganho>0?'dobrou':'zerou'}">${j.ganho>0?'Dobrou':'Zerou'}</i>`:''}${j.id===E.lider?'<svg class="coroa" viewBox="0 0 60 46" aria-label="Líder"><path d="M6 40L2 10L17 22L30 3L43 22L58 10L54 40Z" fill="#ffcf4d" stroke="#000" stroke-width="5" stroke-linejoin="round"/></svg>':''}${fim?`<small>${j.acertos} acerto${j.acertos===1?'':'s'}</small>`:`<small class="${j.mudou>0?'sobe':j.mudou<0?'cai':''}">${j.mudou>0?'subiu '+j.mudou:j.mudou<0?'caiu '+-j.mudou:''}</small>`}<span class="pt">${num(j.pontos)}</span></li>`).join('')}</ol>`}};
+  rank(E,meu){const J=E.jogadores.filter(j=>j.noJogo).sort((a,b)=>b.pontos-a.pontos||(b.id===E.lider)-(a.id===E.lider)||a.nome.localeCompare(b.nome)), max=Math.max(1,...J.map(j=>j.pontos));
+    return `<ol class="rank">${J.map(j=>`<li data-id="${j.id}" class="${j.id===E.lider?'um':''} ${j.id===meu?'eu':''}" style="--c:${E.temas[j.tema].cor};--w:${(46+54*Math.max(0,j.pontos)/max).toFixed(1)}%"><span>${j.lugar}º</span><b>${X(j.nome)}</b>${E.maluca&&j.ganho>0&&E.maluca.ids.includes(j.id)?'<i class="tri">3X</i>':''}${E.maluca?.tipo==='corrida'&&j.ganho>0?'<i class="tri moeda">Moeda</i>':''}${E.maluca?.tipo==='impostor'&&j.ganho>0?`<i class="tri caso ${E.maluca.venceu==='impostor'?'imp':''}">${E.maluca.venceu==='impostor'?'Impostor':'Detetive'}</i>`:''}${j.id===E.lider?'<svg class="coroa" viewBox="0 0 60 46" aria-label="Líder"><path d="M6 40L2 10L17 22L30 3L43 22L58 10L54 40Z" fill="#ffcf4d" stroke="#000" stroke-width="5" stroke-linejoin="round"/></svg>':''}<small class="${j.mudou>0?'sobe':j.mudou<0?'cai':''}">${j.mudou>0?'subiu '+j.mudou:j.mudou<0?'caiu '+-j.mudou:''}</small><span class="pt">${num(j.pontos)}</span></li>`).join('')}</ol>`}};
 const bt=(t,txt,c='')=>`<button type="button" class="bt ${c}${certeza===t?' certeza':''}" data-t="${t}">${txt}</button>`;
 const cor=t=>E.temas[t].cor;
 function sala(){
@@ -70,8 +70,8 @@ function rodada(){
   /* grande final */
   if(finalissima()){const g=E.pergunta,ver=bt('segredo',segredo?'Esconder gabarito':'Mostrar gabarito'),txt=segredo&&g&&f!=='resposta'?(f==='pergunta'?`Certa: ${LET[g.certa]}, ${X(g.ops[g.certa])}`:`${X(g.texto)} Certa: ${X(g.ops[g.certa])}`):'';
     if(f==='maluca')return poe($('pacoes'),`<p class="nota">${txt}</p>${ver}${segredo?bt('trocar','Trocar pergunta'):''}${bt('pular',certeza==='pular'?'Pular mesmo?':'Pular explicação')}`);
-    if(f==='resposta')return poe($('pacoes'),`<p class="nota"></p>${E.anulada?'':bt('anular',certeza==='anular'?'Anular mesmo?':'Anular pergunta')}${bt('recomecar',certeza==='recomecar'?'Os pontos voltam. Certeza?':'Fazer outra pergunta')}${bt('placar','Mostrar placar','forte')}`);
-    return poe($('pacoes'),`<p class="nota">${txt||(f==='pergunta'?`${n} de ${tot} responderam.`:'')}</p>${ver}${f==='pergunta'?bt('encerrar',certeza==='encerrar'?'Encerrar já?':'Encerrar pergunta'):''}${pausa}`)}
+    if(f==='resposta')return poe($('pacoes'),`<p class="nota"></p>${E.anulada?'':bt('anular',certeza==='anular'?'Anular mesmo?':'Anular pergunta')}${bt('recomecar',certeza==='recomecar'?'Os pontos voltam. Certeza?':'Fazer outra pergunta')}${bt('placar','Abrir o pódio','forte')}`);
+    return poe($('pacoes'),`<p class="nota">${txt||(f==='pergunta'?(E.livre?'Sem relógio até alguém arriscar.':`${n} de ${tot} responderam.`):'')}</p>${ver}${f==='pergunta'?bt('encerrar',certeza==='encerrar'?(E.livre?'Encerrar sem ninguém?':'Encerrar já?'):'Encerrar pergunta'):''}${pausa}`)}
   /* impostores: o que o Roger pode fazer em cada parte */
   if(caso()){const c=E.maluca,on=E.jogadores.filter(j=>j.noJogo&&j.online),falta=l=>on.filter(j=>!l.includes(j.id)).map(j=>X(j.nome)),de=bt('recomecar',certeza==='recomecar'?'Sortear tudo de novo?':'Sortear de novo'),ver=bt('segredo',segredo?'Esconder segredos':'Mostrar segredos');
     if(f==='maluca')return poe($('pacoes'),`<p class="nota"></p>${bt('pular',certeza==='pular'?'Pular mesmo?':'Pular explicação')}`);
@@ -84,24 +84,32 @@ function rodada(){
     :f==='resposta'?`<p class="nota">${E.anulada?'Pergunta anulada. Os pontos voltaram ao que eram.':''}</p>${E.anulada?'':bt('anular',certeza==='anular'?'Anular mesmo?':'Anular pergunta')}${bt('placar','Mostrar placar','forte')}`:`<p class="nota"></p>${f==='maluca'?(E.maluca.tipo==='corrida'?bt('pular',certeza==='pular'?'Pular mesmo?':'Pular explicação'):''):pausa}`);
 }
 function placar(){
-  const fim=E.fase==='fim', J=E.jogadores.filter(j=>j.noJogo).sort((a,b)=>b.pontos-a.pontos||a.nome.localeCompare(b.nome));
-  if(fim)poe($('ptopo'),'<p>Fim de jogo</p>');else topo();
-  const um=J.filter(j=>j.lugar===1).map(j=>j.nome);
-  if(poe($('pcorpo'),`<h1 style="margin-bottom:.35em" data-depois="${pecas.manchete(E)}">${fim?`${X(junta(um))} ${um.length>1?'venceram':'venceu'}!`:`Placar do nível ${E.nivel}`}</h1>${fim?`<div class="podio"><img class="pip" src="personagem/campeao.webp" alt="">${pecas.rank(E)}</div>`:pecas.rank(E)}`)&&!fim)animaPlacar($('pcorpo'),E);
-  poe($('pacoes'),(E.vemMaluca?`<p class="nota">${E.vemMaluca==='final'?'A próxima é a grande final!':'A próxima é a Rodada Maluca!'} Só você vê este aviso.</p>`:'')+(fim?bt('zerar',certeza==='zerar'?'Apagar o placar?':'Voltar para a sala','forte'):bt('proximo',E.nivel<E.niveis?`Ir para o nível ${E.nivel+1}`:'Ver o campeão','forte')));
+  topo();
+  if(poe($('pcorpo'),`<h1 style="margin-bottom:.35em" data-depois="${pecas.manchete(E)}">Placar do nível ${E.nivel}</h1>${pecas.rank(E)}`))animaPlacar($('pcorpo'),E);
+  poe($('pacoes'),(E.vemMaluca?`<p class="nota">${E.vemMaluca==='final'?'A próxima é a grande final!':'A próxima é a Rodada Maluca!'} Só você vê este aviso.</p>`:'')+bt('proximo',`Ir para o nível ${E.nivel+1}`,'forte'));
+}
+/* pódio: um botão por lugar, que só aparece quando a revelação anterior terminou */
+let libera=0;
+function cerimonia(){
+  poe($('ptopo'),'');poe($('pcorpo'),'');clearTimeout(libera);
+  if(E.fase==='fim')return poe($('pacoes'),`<p class="nota"></p>${bt('zerar',certeza==='zerar'?'Apagar o placar?':'Voltar para a sala','forte')}`);
+  const p=E.podio,falta=podio.falta(E),prox=p.passo?p.passo-1:Math.min(3,p.n);if(falta>0)libera=setTimeout(pinta,falta*1000+40);
+  if(falta>0)return poe($('pacoes'),p.passo?'':`<p class="nota"></p><button type="button" class="bt${certeza==='proximo'?' certeza':''}" data-t="proximo" data-conf="1">${certeza==='proximo'?'Pular mesmo?':'Pular abertura'}</button>`);
+  poe($('pacoes'),`<p class="nota"></p>${prox?bt('proximo',prox===1?'Revelar o campeão':`Revelar o ${prox}º lugar`,'forte'):bt('repetir',certeza==='repetir'?'Repetir mesmo?':'Ver de novo')+bt('proximo','Ver ranking completo','forte')}`);
 }
 function pinta(){
   if(!E||!aberto)return;if(!caso()&&!finalissima())document.body.classList.remove('segredo');
-  if(E.fase==='sala')sala();else if(E.fase==='placar'||E.fase==='fim')placar();else rodada();
-  if(E.fase!==faseAntes){$('painel').scrollTop=0;if(E.fase==='fim')jogo.salva(9);jogo.relogio(E.fase==='fim'?5:E.nivel/E.niveis*4.9);faseAntes=E.fase}
+  if(E.fase==='sala')sala();else if(E.fase==='placar')placar();else if(E.fase==='podio'||E.fase==='fim')cerimonia();else rodada();
+  if(E.fase!==faseAntes){$('painel').scrollTop=0;jogo.relogio(E.nivel/E.niveis*4.9);faseAntes=E.fase}
 }
-const CONF={encerrar:1,anular:1,zerar:1,recomecar:1,pular:1}, precisa=t=>t==='votar'&&E.fase==='carta'&&E.jogadores.some(j=>j.noJogo&&j.online&&!E.maluca.viu.includes(j.id));let volta;
+const CONF={encerrar:1,anular:1,zerar:1,recomecar:1,pular:1,repetir:1}, precisa=t=>t==='votar'&&E.fase==='carta'&&E.jogadores.some(j=>j.noJogo&&j.online&&!E.maluca.viu.includes(j.id));let volta;
 $('painel').addEventListener('click',e=>{
   const b=e.target.closest('button[data-t]');if(!b)return;const t=b.dataset.t;clearTimeout(volta);
   if(t==='segredo'){segredo=!segredo;certeza=null;return pinta()}
   if((CONF[t]||b.dataset.conf||precisa(t))&&certeza!==t){certeza=t;volta=setTimeout(()=>{certeza=null;pinta()},3500);return pinta()}
-  certeza=null;rede.manda({t});pinta();
+  certeza=null;rede.manda(E.fase==='podio'&&t==='proximo'?{t,passo:E.podio.passo}:{t});pinta();
 });
-rede.aoEstado(e=>{E=e;if(e.fase!==faseAntes)certeza=null;pinta()});
+let passoAntes='';
+rede.aoEstado(e=>{E=e;const p=e.podio?e.podio.passo+'.'+e.podio.vez:'';if(e.fase!==faseAntes||p!==passoAntes)certeza=null;passoAntes=p;pinta()});
 window.painel={abrir(){aberto=true;document.body.classList.add('admin');faseAntes='';pinta()}};
 }
