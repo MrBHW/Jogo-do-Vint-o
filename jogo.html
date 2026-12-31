@@ -2,7 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Jogo do Vintão</title>
+<title>Show do Vintão</title>
+<link rel="icon" href="personagem/logo.webp">
+<link rel="preload" as="image" href="personagem/logo.webp">
 <meta name="claude:search" content="Tela de entrada de um jogo de perguntas para amigos. O jogador digita um código de 5 caracteres para entrar na sala. Visual de noite de ano novo: relógio em forma de lua perto da meia-noite, fogos refletidos no mar, laço vermelho com pisca-pisca e música em loop. Depois, um menino de gorro de Natal apresenta as regras em um livro que vira as páginas. A partida tem roleta de temas, contagem e perguntas de 4 opções em cenários animados, um para cada tema (estádio, televisores, mundo de pixels, cinema, templo nas nuvens, papel quadriculado, planeta e biblioteca), com painel do apresentador e placar.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#04124a">
@@ -88,7 +90,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 </style>
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
+<body class="abrindo">
 <canvas id="agua" aria-hidden="true"></canvas>
 <main>
   <form id="form" autocomplete="off" novalidate>
@@ -108,7 +110,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     </div>
   </form>
 </main>
-<button id="som" type="button"><i aria-hidden="true"><b></b><b></b><b></b></i><span id="somtxt">Ligar música</span></button>
+<button id="som" type="button" aria-expanded="false" aria-controls="mesa"><i aria-hidden="true"><b></b><b></b><b></b></i><span id="somtxt">Som</span></button>
+<div id="mesa" role="group" aria-label="Volume" hidden><div class="v-linha" data-canal="musica"><button type="button" aria-pressed="false" aria-label="Mudo: música"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="ondas" d="M16 8.5a5 5 0 0 1 0 7M18.6 5.8a9 9 0 0 1 0 12.4"/><path class="xis" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><label for="v-musica">Música</label><output for="v-musica"></output><input id="v-musica" type="range" min="0" max="100" step="5" value="75"></div><div class="v-linha" data-canal="efeitos"><button type="button" aria-pressed="false" aria-label="Mudo: efeitos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="ondas" d="M16 8.5a5 5 0 0 1 0 7M18.6 5.8a9 9 0 0 1 0 12.4"/><path class="xis" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><label for="v-efeitos">Efeitos</label><output for="v-efeitos"></output><input id="v-efeitos" type="range" min="0" max="100" step="5" value="75"></div></div>
+<button id="abre" type="button" aria-label="Começar"></button>
 <div id="passagem" aria-live="polite"><p class="eixo" id="ok"></p></div>
 
 <script src="pista.js"></script>
@@ -178,7 +182,7 @@ const lugar=()=>cena==='tema'&&assunto==='podio'?[sorte(.05,.95)*W,sorte(.08,em?
 function rojao(a=0,f=false,c){const[x,y]=lugar();solta(x,y,Math.min(W,H)*sorte(.2,.33),f,a,c)}
 function salva(n,cs){for(let i=0;i<n;i++)rojao(i*.13,i%3===2,cs&&cs[i%cs.length])}
 /* no escuro do pódio o toque não solta fogo: ninguém estraga o suspense */
-addEventListener('pointerdown',e=>{if(!e.target.closest('button,.campo')&&!(cena==='tema'&&assunto==='podio'&&CENAS.podio.e.luz<.5))solta(e.clientX,e.clientY,Math.min(W,H)*.22,true,0,corToque)});
+addEventListener('pointerdown',e=>{if(!e.target.closest('button,.campo,#mesa')&&!(cena==='tema'&&assunto==='podio'&&CENAS.podio.e.luz<.5))solta(e.clientX,e.clientY,Math.min(W,H)*.22,true,0,corToque)});
 
 function fogo(f,t){
   const a=t-f.t+(parado?.75:0);
@@ -371,9 +375,10 @@ window.jogo={parado,salva,
   /* cópia do fundo como está agora, para o vidro que vai quebrar */
   foto(){quadro();const c=document.createElement('canvas');c.width=tela.width;c.height=tela.height;c.getContext('2d').drawImage(pinte?tela:ceu,0,0);return c},relogio(m){minutos=m;if(parado)quadro()}};
 pinta();
-if(matchMedia('(hover:hover)').matches)inp.focus({preventScroll:true});
+if(!document.body.classList.contains('abrindo')&&matchMedia('(hover:hover)').matches)inp.focus({preventScroll:true});
 }
 </script>
+<script src="abertura.js"></script>
 <script src="guia.js"></script>
 <script src="painel.js"></script>
 <script src="maluca.js"></script>

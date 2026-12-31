@@ -270,7 +270,7 @@ function fim(ja){
 }
 
 /* ==================== FOGOS DE TODO MUNDO ==================== */
-addEventListener('pointerdown',e=>{if(caixa&&festa&&!e.target.closest('button'))rede.manda({t:'fogo',x:lim(e.clientX/innerWidth,0,1),y:lim(e.clientY/innerHeight,0,1)})});
+addEventListener('pointerdown',e=>{if(caixa&&festa&&!e.target.closest('button,#mesa'))rede.manda({t:'fogo',x:lim(e.clientX/innerWidth,0,1),y:lim(e.clientY/innerHeight,0,1)})});
 function recebe(m){
   if(!caixa||!festa||m.id===(eu??'admin'))return;const x=m.x*W,y=m.y*H,c=corDe(m.id);jogo.fogo(x,y,[c==='#030b30'?'#43d9ff':c,'#ffffff'],.2);
   const n=document.createElement('b');n.textContent=m.id==='admin'?'Roger':J(m.id).nome;n.style.cssText=`left:${x}px;top:${y}px;--c:${c}`;const p=q('.p-nomes');if(p.children.length>10)p.firstChild.remove();p.append(n);setTimeout(()=>n.remove(),1300);

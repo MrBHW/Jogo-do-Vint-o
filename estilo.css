@@ -1146,3 +1146,57 @@
 @keyframes p-rei{from{transform:translateY(115vh) rotate(18deg) scale(.7)}58%{transform:translateY(-7vh) rotate(-5deg) scale(1.03)}80%{transform:translateY(1vh) scale(1.04,.95)}}
 @keyframes p-linha{from{opacity:0;transform:translateX(60vw)}70%{opacity:1;transform:translateX(-1vw)}}
 @keyframes p-nome{from{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.15)}30%{transform:none}70%{opacity:1}to{opacity:0;transform:translateY(-34px)}}
+
+/* ---------- abertura: Show do Vintão ---------- */
+.abrindo main,.abrindo #som,.abrindo #mesa,.abrindo #atalho{visibility:hidden}
+#abre{position:fixed;inset:0;z-index:20;display:grid;place-items:center;width:100%;padding:0;overflow:hidden;background:rgba(3,7,34,.93);color:#fff;font:inherit;outline:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.a-caixa{position:relative;display:block;width:min(88vw,calc(80vh*1.64),1060px);aspect-ratio:1752/1068}
+.a-caixa svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.volta ellipse{fill:none;stroke:#121a52;stroke-width:62}
+.volta .bulbo{fill:#2c3678}.halo{fill:#ffcf4d;opacity:0}
+.volta .on .bulbo{fill:#fff8d8}.volta .on .halo{opacity:.42}
+.a-toque{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:900;font-stretch:80%;font-size:clamp(34px,min(8.4vw,13vh),104px);line-height:.92;letter-spacing:-.03em;animation:a-chama 1.8s ease-in-out infinite}
+@keyframes a-chama{50%{scale:1.045}}
+#abre:focus-visible .a-toque{color:#ffcf4d}
+.foi .a-toque{animation:none;opacity:0;scale:.8;transition:.22s}
+.breu .volta{opacity:0}#abre.breu:not(.bate){background:#02051a}
+.a-logo{position:absolute;inset:0;opacity:0}.a-logo img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bate .volta{display:none}#abre.bate{background:rgba(3,7,34,.42);transition:background .5s}
+.bate .a-logo{opacity:1;animation:a-bate .75s cubic-bezier(.2,.9,.3,1)}
+@keyframes a-bate{0%{transform:scale(2.6) rotate(-9deg);opacity:0}38%{transform:scale(.93) rotate(1.5deg);opacity:1}62%{transform:scale(1.035) rotate(-.6deg)}100%{transform:none}}
+.a-logo .bulbo{fill:#fffbe6;opacity:0}.a-logo g{opacity:0;animation:a-pisca .56s steps(1) infinite}.a-logo g.par{animation-delay:-.28s}.a-logo .halo{opacity:.55}.a-logo .bulbo{opacity:.95}
+@keyframes a-pisca{0%{opacity:1}50%{opacity:0}}
+/* o brilho corre só por cima da logo */
+.a-logo i{position:absolute;inset:0;-webkit-mask:url(personagem/logo.webp) center/100% 100% no-repeat;mask:url(personagem/logo.webp) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.85) 50%,transparent 58%) 130% 0/260% 100% no-repeat;opacity:0}
+.brilha .a-logo i{opacity:1;animation:a-corre .85s ease-in-out both}
+@keyframes a-corre{from{background-position:130% 0}to{background-position:-30% 0}}
+.a-raios{position:absolute;left:50%;top:50%;width:190vmax;height:190vmax;margin:-95vmax;opacity:0;background:repeating-conic-gradient(rgba(255,207,77,.30) 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(closest-side,#000 12%,transparent 72%);mask:radial-gradient(closest-side,#000 12%,transparent 72%)}
+.bate .a-raios{opacity:1;animation:a-gira 26s linear infinite}
+@keyframes a-gira{to{rotate:360deg}}
+.a-clarao{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}.bate .a-clarao{animation:a-clarao .6s ease-out}
+@keyframes a-clarao{from{opacity:.95}to{opacity:0}}
+/* saída: a logo sobe e a tela do código entra */
+#abre.sai{pointer-events:none;background:rgba(3,7,34,0);transition:background .5s}
+.sai .a-raios{opacity:0;transition:opacity .35s;animation:none}.sai .a-toque,.sai .volta{display:none}
+.sai .a-caixa{transform:translateY(-120vh) scale(.6);transition:transform .7s cubic-bezier(.6,-.15,.7,.5)}
+.abriu #form{animation:a-entra .7s .28s cubic-bezier(.15,.9,.25,1) backwards}
+@keyframes a-entra{from{transform:translateX(-115vw) rotate(var(--giro))}}
+
+/* ---------- volumes: música e efeitos ---------- */
+#mesa{position:fixed;top:74px;right:20px;z-index:6;width:min(310px,calc(100vw - 28px));padding:14px 18px 10px;background:var(--tinta);color:#fff;border-bottom:5px solid var(--ouro);will-change:opacity,transform;transition:opacity .16s,transform .16s}
+/* fecha sumindo aos poucos, sem sair da página: tirado de uma vez, algumas placas de vídeo deixavam o desenho dele preso no fundo animado */
+#mesa[hidden]{display:block;visibility:hidden;opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity .16s,transform .16s,visibility 0s .16s}
+.v-linha{display:grid;grid-template-columns:46px 1fr auto;align-items:center;column-gap:12px;font-size:18px;font-weight:800}
+.v-linha+.v-linha{margin-top:8px}
+.v-linha button{grid-row:span 2;width:46px;height:46px;padding:10px;color:var(--ouro)}
+.v-linha button:hover{background:rgba(255,255,255,.12)}
+.v-linha :focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+.v-linha svg{display:block;width:100%;height:100%;overflow:visible}.v-linha path{fill:currentColor}
+.v-linha .ondas,.v-linha .xis{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.v-linha .xis,.v-linha.mudo .ondas{display:none}.v-linha.mudo .xis{display:block}.v-linha.mudo button{color:#ff6b81}
+.v-linha output{font-variant-numeric:tabular-nums;font-size:16px;color:#c9d3ff}
+.v-linha input{grid-column:2/-1;-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:none;cursor:pointer;touch-action:none}
+.v-linha input::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--ouro) var(--p,75%),#38437f var(--p,75%))}
+.v-linha input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:26px;margin-top:-9px;background:#fff;border:0;border-radius:0;transform:skewX(-12deg)}
+.v-linha input::-moz-range-track{height:8px;background:#38437f}.v-linha input::-moz-range-progress{height:8px;background:var(--ouro)}
+.v-linha input::-moz-range-thumb{width:22px;height:26px;background:#fff;border:0;border-radius:0;transform:skewX(-12deg)}
+@media(max-width:700px),(max-height:480px){#mesa{top:64px;right:14px}}

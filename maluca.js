@@ -75,7 +75,7 @@ function trava(){
   move(chu,ini,fim-ini,[{transform:`translate(${-(px+s*.6)}px,4%) rotate(-12deg)`,offset:0,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'translate(0,0) rotate(4deg)',offset:f(c1)},{transform:'translate(-13%,1%) rotate(-10deg)',offset:f(c1+.22)},{transform:'translate(-24%,2%) rotate(-18deg)',offset:f(c2-.28),easing:'cubic-bezier(.6,0,1,.6)'},{transform:'translate(3%,-1%) rotate(7deg)',offset:f(c2)},{transform:'translate(-16%,1%) rotate(-10deg)',offset:f(c2+.26)},
     {transform:'translate(-62%,3%) rotate(-24deg) scale(.95)',offset:f(M.QUEBRA-.62)},{transform:'translate(-66%,3%) rotate(-27deg) scale(.94)',offset:f(M.QUEBRA-.26),easing:'cubic-bezier(.7,0,1,.5)'},{transform:'translate(9%,-3%) rotate(14deg) scale(1.1)',offset:f(M.QUEBRA),easing:'cubic-bezier(.1,.6,.5,1)'},{transform:`translate(${-(px+s*.6)}px,-95%) rotate(-620deg) scale(.55)`,offset:1}]);
   /* o botão da música fica pendurado, cai junto com a tela e volta do teto quando o título sobe */
-  const som=$('som');som.style.transformOrigin='4% 10%';
+  window.som.painel(false);const som=$('som');som.style.transformOrigin='4% 10%';
   botao=[move(som,M.CHUTES[1],M.QUEBRA-M.CHUTES[1],[0,26,13,22,16].map(x=>({transform:`rotate(${x}deg)`}))),move(som,M.QUEBRA,1,[{transform:'rotate(16deg)'},{transform:`translate(-60px,${H*1.1}px) rotate(170deg)`}],{easing:'cubic-bezier(.5,0,1,.8)'}),
     move(som,M.SOBE+.4,.6,[{transform:'translateY(-90px) rotate(-8deg)'},{transform:'translateY(9px) rotate(5deg)',offset:.55},{transform:'translateY(-3px) rotate(-2deg)',offset:.8},{transform:'none'}],{fill:'forwards',easing:'cubic-bezier(.4,0,.5,1)'})];
   teia=tece(px,py);
